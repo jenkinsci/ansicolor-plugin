@@ -165,6 +165,10 @@ The `colorize` ruby library, for example, emits high intensity codes when using 
 
 RSpec formatters detect whether RSpec is running in a terminal or not, therefore suppressing color output under Jenkins. Specify `--colour --tty` when calling rspec or add it to your `.rspec` file.
 
+# Release Notes
+
+Releases are published continuously, and each one has a version such as `542.v03d235fee02d`. Release notes are generated from pull request titles and labels, and are available on the [GitHub releases](https://github.com/jenkinsci/ansicolor-plugin/releases) page. Notes for versions up to 1.0.2 are in the history of `CHANGELOG.md` in Git.
+
 # License
 
 The ANSI Color Plugin is licensed under the MIT License.
