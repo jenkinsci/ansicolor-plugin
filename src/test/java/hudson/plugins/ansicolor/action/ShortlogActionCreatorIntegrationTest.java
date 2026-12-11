@@ -77,7 +77,6 @@ class ShortlogActionCreatorIntegrationTest extends JenkinsTestSupport {
                 "Beginning",
                 "<span style=\"color: #00AA00;\">a",
                 "\033[32m" + AS_1K + "\033[0m",
-                "\033[32m" + BS_1K + "\033[0m",
                 "\033[32m" + CS_1K + "\033[0m",
                 "\033[32m" + DS_1K + "\033[0m"
             ),
@@ -107,7 +106,7 @@ class ShortlogActionCreatorIntegrationTest extends JenkinsTestSupport {
         assertOutputOnRunningPipeline(
             jenkinsRule,
             Arrays.asList(
-                "\033[32m" + BS_1K + "\033[0m",
+                "<span style=\"color: #00CD00;\">" + BS_1K + "</span>",
                 "<span style=\"color: green;\">" + CS_1K + "</span>",
                 "<span style=\"color: green;\">" + DS_1K + "</span>",
                 "End"
@@ -116,7 +115,6 @@ class ShortlogActionCreatorIntegrationTest extends JenkinsTestSupport {
                 "Beginning",
                 "<span style=\"color: #00AA00;\">a",
                 "\033[32m" + AS_1K + "\033[0m",
-                "<span style=\"color: #00CD00;\">" + BS_1K + "</span>",
                 "\033[32m" + CS_1K + "\033[0m",
                 "\033[32m" + DS_1K + "\033[0m"
             ),
