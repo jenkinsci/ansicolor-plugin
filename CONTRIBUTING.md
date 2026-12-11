@@ -72,9 +72,24 @@ Tips:
 - The trimmed view at `/job/colors/1/console` and the full view at `/job/colors/1/consoleFull` render differently, so check both for console changes.
 - For quick edits without a container, `mvn hpi:run` starts Jenkins with the plugin on `http://localhost:8080/jenkins`.
 
+## Integration Tests
+
+The tests in `src/test` run in one JVM with fake or minimal plugins. [`integration`](integration) holds scenarios that run a real Jenkins in a container, with the real plugins that the colors have to work with, and check what a browser shows in the console. They catch problems that the other tests cannot, such as a decorating plugin that buffers lines, or an annotator of another plugin that closes tags in the wrong place.
+
+```sh
+mvn package -DskipTests
+mvn --file integration/pom.xml verify -Dhpi=$PWD/target/ansicolor.hpi
+```
+
+- `integration` is a separate Maven project, so the plugin build does not need Docker or a browser. It uses JUnit, Testcontainers and Playwright for Java, runs on Java 21 and runs four scenarios at a time.
+- `-Dscenario=<name>` runs one scenario. `-Djenkins=<lts|weekly|version>` picks the Jenkins, such as `weekly` or `2.594` (the plugins are the latest ones, so the version has to be recent; the unit tests cover the minimum supported version), and `-Djava=<version>` picks the Java version of the image, such as `25`. They default to `lts` and `21`. The first run downloads a browser; on Linux, install its libraries with `mvn --file integration/pom.xml test-compile org.codehaus.mojo:exec-maven-plugin:3.8.0:java -Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install-deps chromium"`.
+- Each scenario writes `integration/target/results/<name>/` with `screenshot.png`, `console.txt`, `console.html`, `jenkins.log` and `result.txt`. The `Integration` workflow runs every scenario as a separate job, in parallel, and uploads these files as artifacts, so a failing run shows what the console looked like. Its matrix lists explicit combinations of scenario, Jenkins and Java rather than every combination, so add an entry for another version only for the scenarios that depend on it.
+- Add a scenario to [`Scenarios.java`](integration/src/test/java/hudson/plugins/ansicolor/integration/Scenarios.java) with the plugins, the job and the checks, and add an entry for it to `.github/workflows/integration.yml`; a test checks that the two lists match. Mark a scenario with `xfail` and the reason when it covers a known problem that is fixed elsewhere; it is skipped with that reason until it passes.
+- Every fix for something that only shows in a real Jenkins needs a scenario that fails without it.
+
 ## Screenshots
 
-A change to what the console shows needs before and after screenshots in the pull request description, taken of the same job. Take the before screenshot from a container with a plugin built from `master`, and the after screenshot from one built from your branch, as described above. A browser automation tool such as Playwright works: open `/job/<name>/1/consoleFull`, wait for the output, and clip the screenshot to the console, with the same viewport for both.
+A change to what the console shows needs before and after screenshots in the pull request description, taken of the same job. Take the before screenshot from a container with a plugin built from `master`, and the after screenshot from one built from your branch, as described above. The scenarios of the integration tests already save screenshots; for anything else a browser automation tool such as Playwright works: open `/job/<name>/1/consoleFull`, wait for the output, and clip the screenshot to the console, with the same viewport for both.
 
 Show the colored lines and the lines around them, use synthetic text such as test names, and leave out hostnames, user names and secrets. Upload the images from the command line, or drag them into the description, and put them under a `### Screenshots` heading with a one-line caption each, so a reviewer can see what changed without running it. The `github-images` skill in the agent instructions does this for coding agents. Changes with no visible effect need no screenshots.
 
