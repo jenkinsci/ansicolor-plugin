@@ -71,9 +71,21 @@ public class AnsiHtmlOutputStream extends AnsiOutputStream {
      * foreground/background colors (if such colors are specified by the color map) before any data is written to the
      * underlying stream.
      */
+    private final boolean inlineDefaultColors;
+
     /*package*/ AnsiHtmlOutputStream(final OutputStream os, final AnsiColorMap colorMap,
         final AnsiAttributeElement.Emitter emitter, @NonNull List<AnsiAttributeElement> tagsToOpen) {
+        this(os, colorMap, emitter, tagsToOpen, false);
+    }
+
+    /**
+     * @param inlineDefaultColors Wrap the line in an inline element when applying the default colors of the color map, instead of a block
+     *                            element. A block element would break the line when something else, such as a timestamp, comes before it.
+     */
+    /*package*/ AnsiHtmlOutputStream(final OutputStream os, final AnsiColorMap colorMap,
+        final AnsiAttributeElement.Emitter emitter, @NonNull List<AnsiAttributeElement> tagsToOpen, boolean inlineDefaultColors) {
         super(os);
+        this.inlineDefaultColors = inlineDefaultColors;
         this.logOutput = os;
         this.colorMap = colorMap;
         this.emitter = emitter;
@@ -233,7 +245,7 @@ public class AnsiHtmlOutputStream extends AnsiOutputStream {
             Integer defaultBg = colorMap.getDefaultBackground();
 
             if (defaultFg != null || defaultBg != null) {
-                openTag(new AnsiAttributeElement(AnsiAttrType.DEFAULT, "div", "style=\"" +
+                openTag(new AnsiAttributeElement(AnsiAttrType.DEFAULT, inlineDefaultColors ? "span" : "div", "style=\"" +
                         (defaultBg != null ? "background-color: " + colorMap.getNormal(defaultBg) + ";" : "") +
                         (defaultFg != null ? "color: " + colorMap.getNormal(defaultFg) + ";" : "") + "\""));
             }
