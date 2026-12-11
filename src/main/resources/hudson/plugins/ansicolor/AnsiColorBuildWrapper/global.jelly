@@ -21,6 +21,9 @@
 	<f:entry title="${%Global color map for all builds}" field="globalColorMapName">
 		<f:textbox/>
 	</f:entry>
+	<f:entry title="${%Print additional empty lines around ansiColor blocks}" field="additionalNewlines">
+		<f:checkbox default="true"/>
+	</f:entry>
 	<f:advanced>
 	<f:entry title="Custom color maps">
 		<f:repeatable var="colorMap" items="${descriptor.colorMaps}" add="Add color map">

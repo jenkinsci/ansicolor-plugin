@@ -96,6 +96,8 @@ public final class AnsiColorBuildWrapper extends SimpleBuildWrapper implements S
         private static final Map<String, Function<AnsiColorMap, String>> VALIDATED_FIELDS = new HashMap<>();
         private AnsiColorMap[] colorMaps = new AnsiColorMap[0];
         private String globalColorMapName;
+        // Stored inverted, so that a configuration saved before this setting existed keeps printing the additional empty lines.
+        private boolean additionalNewlinesDisabled;
 
         static {
             VALIDATED_FIELDS.put("black", AnsiColorMap::getBlack);
@@ -154,6 +156,7 @@ public final class AnsiColorBuildWrapper extends SimpleBuildWrapper implements S
                 }
                 setColorMaps(colorMaps.toArray(new AnsiColorMap[0]));
                 setGlobalColorMapName(globalColorMapName.isEmpty() ? null : globalColorMapName);
+                setAdditionalNewlines(req.getSubmittedForm().optBoolean("additionalNewlines", true));
                 save();
                 return true;
             } catch (ServletException e) {
@@ -270,6 +273,14 @@ public final class AnsiColorBuildWrapper extends SimpleBuildWrapper implements S
 
         public void setGlobalColorMapName(String colorMapName) {
             globalColorMapName = colorMapName;
+        }
+
+        public boolean isAdditionalNewlines() {
+            return !additionalNewlinesDisabled;
+        }
+
+        public void setAdditionalNewlines(boolean additionalNewlines) {
+            additionalNewlinesDisabled = !additionalNewlines;
         }
 
         public AnsiColorMap[] getColorMaps() {

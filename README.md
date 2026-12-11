@@ -102,6 +102,10 @@ The argument to `ansiColor` is one of `xterm`, `vga`, `gnome-terminal` or `css`.
 
 To enable `ansicolor` for all jobs at once, set _Global color map for all builds_ under _Manage Jenkins_, _Configure System_.
 
+### Additional Empty Lines
+
+When other plugins that decorate the log, such as Timestamper, are installed, `ansicolor` prints an empty line before and after each `ansiColor` block, so that the colors still render. To turn this off, clear _Print additional empty lines around ansiColor blocks_ under _Manage Jenkins_, _System_, _ANSI Color_, or set `additionalNewlines: false` in Configuration as Code. Colors may not render correctly when such a plugin is in use then.
+
 ## Supported ANSI Codes
 
 Most of the attributes and color modes in [ANSI escape code](https://en.wikipedia.org/wiki/ANSI_escape_code) are supported, including:

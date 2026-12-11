@@ -179,7 +179,7 @@ public class AnsiColorStep extends Step {
 
         private boolean needsPrintln() {
             if (needsPrintln == null) {
-                needsPrintln = EXTENSIONS_NL.entrySet().stream().anyMatch(e ->
+                needsPrintln = Jenkins.get().getDescriptorByType(AnsiColorBuildWrapper.DescriptorImpl.class).isAdditionalNewlines() && EXTENSIONS_NL.entrySet().stream().anyMatch(e ->
                     ExtensionList.lookup(e.getKey()).stream().map(ext -> ext.getClass().getName()).anyMatch(n -> Arrays.stream(e.getValue()).anyMatch(n::contains))
                 );
             }
