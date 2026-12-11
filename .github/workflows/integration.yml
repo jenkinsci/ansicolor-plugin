@@ -1,0 +1,111 @@
+name: Integration
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Set Up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            pom.xml
+            integration/pom.xml
+            .github/workflows/integration.yml
+      - name: Build Plugin
+        run: mvn --batch-mode package -DskipTests -Dspotbugs.skip=true
+      - name: Check Scenarios
+        run: mvn --batch-mode --file integration/pom.xml verify -DskipITs
+      - name: Cache Browser Installer
+        run: mvn --batch-mode --quiet --file integration/pom.xml org.codehaus.mojo:exec-maven-plugin:3.8.0:java -Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="--version"
+      - name: Upload Plugin
+        uses: actions/upload-artifact@v7
+        with:
+          name: ansicolor-hpi
+          path: target/ansicolor.hpi
+          if-no-files-found: error
+
+  scenarios:
+    name: ${{ matrix.entry.scenario }} on ${{ matrix.entry.jenkins }} with Java ${{ matrix.entry.java }}
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        entry:
+          - { scenario: step, jenkins: lts, java: 21 }
+          - { scenario: options, jenkins: lts, java: 21 }
+          - { scenario: wrap-block, jenkins: lts, java: 21 }
+          - { scenario: freestyle, jenkins: lts, java: 21 }
+          - { scenario: timestamper-installed-not-used, jenkins: lts, java: 21 }
+          - { scenario: timestamper-all-pipelines, jenkins: lts, java: 21 }
+          - { scenario: timestamps-block, jenkins: lts, java: 21 }
+          - { scenario: timestamper-default-colors, jenkins: lts, java: 21 }
+          - { scenario: timestamper-default-colors-declarative, jenkins: lts, java: 21 }
+          - { scenario: timestamps-block-default-colors, jenkins: lts, java: 21 }
+          - { scenario: line-numbers, jenkins: lts, java: 21 }
+          - { scenario: logstash-installed, jenkins: lts, java: 21 }
+          - { scenario: pipeline-maven-installed, jenkins: lts, java: 21 }
+          - { scenario: kubernetes-installed, jenkins: lts, java: 21 }
+          - { scenario: live-console, jenkins: lts, java: 21 }
+          - { scenario: sh-step, jenkins: lts, java: 21 }
+          - { scenario: parallel-branches, jenkins: lts, java: 21 }
+          - { scenario: global-default-color-map, jenkins: lts, java: 21 }
+          - { scenario: failed-build, jenkins: lts, java: 21 }
+          - { scenario: step, jenkins: lts, java: 25 }
+          - { scenario: step, jenkins: weekly, java: 21 }
+          - { scenario: timestamper-all-pipelines, jenkins: weekly, java: 21 }
+          - { scenario: line-numbers, jenkins: weekly, java: 21 }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Download Plugin
+        uses: actions/download-artifact@v8
+        with:
+          name: ansicolor-hpi
+      - name: Set Up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            pom.xml
+            integration/pom.xml
+            .github/workflows/integration.yml
+      - name: Install Browser
+        run: |
+          for attempt in 1 2 3 4; do
+            mvn --batch-mode --quiet --file integration/pom.xml test-compile org.codehaus.mojo:exec-maven-plugin:3.8.0:java -Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps chromium" && break
+            sleep $((attempt * 30))
+          done
+      - name: Run Scenario
+        run: mvn --batch-mode --file integration/pom.xml verify -Dhpi=$GITHUB_WORKSPACE/ansicolor.hpi -Dscenario=${{ matrix.entry.scenario }} -Djenkins=${{ matrix.entry.jenkins }} -Djava=${{ matrix.entry.java }}
+      - name: Upload Results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ matrix.entry.scenario }}-${{ matrix.entry.jenkins }}-java-${{ matrix.entry.java }}
+          path: integration/target/results
+          if-no-files-found: ignore

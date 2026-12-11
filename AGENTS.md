@@ -11,7 +11,7 @@ A Jenkins plugin that turns ANSI escape sequences in the console output into HTM
 - `ColorConsoleAnnotator` is a stateful `ConsoleAnnotator` that colors lines as Jenkins renders them, and its `Factory` extension creates one per console view, using the color map of the enclosing `ansiColor` block. `AnsiHtmlOutputStream` and `AnsiAttributeElement` turn the escape sequences into HTML.
 - `AnsiColorStep` is the pipeline step and option. It prints `ColorizedAction` notes around the block, and prints an extra newline for plugins that decorate the log when Timestamper, logstash, the Kubernetes secrets masker or the Pipeline Maven plugin is installed.
 - `action/ShortlogActionCreator` supports the trimmed console view, which reads a 16 KB buffer; keep it from splitting lines and from failing near the buffer boundary.
-- `src/test` holds JUnit 5 tests that run `JenkinsRule`, with `JenkinsTestSupport` helpers.
+- `src/test` holds JUnit 5 tests that run `JenkinsRule`, with `JenkinsTestSupport` helpers. `integration` holds the scenarios that run a real Jenkins in a container with other plugins and a browser.
 
 ## Invariants
 
@@ -26,6 +26,8 @@ A Jenkins plugin that turns ANSI escape sequences in the console output into HTM
 Run `mvn verify` with a current JDK before every commit; set `JAVA_HOME` if the default is too old. Add behavioral tests for new behavior and errors, and check that a regression test fails without the fix. Run [Markdown lint](CONTRIBUTING.md#setup-and-validation) after editing documentation.
 
 ## Verifying in a Real Jenkins
+
+Add or extend a scenario in `integration/src/test/java/hudson/plugins/ansicolor/integration/Scenarios.java` for every fix that depends on another plugin or on how a browser shows the console, and run it with `mvn --file integration/pom.xml verify -Dscenario=<name>` as [CONTRIBUTING](CONTRIBUTING.md#integration-tests) describes; keep its entry in `.github/workflows/integration.yml`.
 
 Console changes must be checked in a running Jenkins, as [CONTRIBUTING](CONTRIBUTING.md#running-jenkins-in-a-container) describes: build the `hpi`, start a container with the plugins the change interacts with, and look at both `console` and `consoleFull`. Do not leave containers running when you finish; remove them with `docker rm --force`.
 
