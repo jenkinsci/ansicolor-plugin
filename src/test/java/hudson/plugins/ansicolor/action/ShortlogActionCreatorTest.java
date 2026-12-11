@@ -5,15 +5,20 @@ import hudson.console.ConsoleNote;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.net.URL;
 import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.Mockito.anyLong;
@@ -176,5 +181,26 @@ class ShortlogActionCreatorTest {
     void canCreateActionForShortlogOnLogLineExceedingBufferSizeBreakLines() {
         final String s = "[Pipeline]  echo a very very very long line,a very very very long line,a very very very long line,a very very very long line,a very very very long line";
         canCreateActionForShortlog(shortlogActionCreator, s + "\n", "testlog-long.log", false);
+    }
+
+    @Test
+    void doesNotFailWhenLastLineEndsNearBufferBoundary(@TempDir Path tempDir) throws Exception {
+        // The shortlog starts shortly before the end of the first 16 KB buffer, which holds one line break but not the next one.
+        final String note = ConsoleNote.PREAMBLE_STR + "<mock-serialized-note-start>";
+        final StringBuilder log = new StringBuilder(note);
+        while (log.length() < 16350) {
+            log.append('x');
+        }
+        log.append('\n');
+        while (log.length() < 16384 + 1024 - 60) {
+            log.append('y');
+        }
+        final Path file = tempDir.resolve("log");
+        Files.write(file, log.toString().getBytes(StandardCharsets.UTF_8));
+        final HashMap<String, ColorizedAction> startActions = new HashMap<>();
+        startActions.put(note, new ColorizedAction("xterm", ColorizedAction.Command.START));
+        for (boolean keepLinesWhole : new boolean[]{true, false}) {
+            assertDoesNotThrow(() -> shortlogActionCreator.createActionForShortlog(file.toFile(), startActions, 1, keepLinesWhole, 0));
+        }
     }
 }

@@ -105,7 +105,8 @@ public class ShortlogActionCreator {
     private int[] calculateBeginLength(byte[] buf, int startInBuff, int eolPos, boolean keepLinesWhole) {
         if (keepLinesWhole) {
             final int begin = eolPos != -1 ? eolPos + eol.length : startInBuff;
-            return new int[]{begin, eolPos != -1 ? indexOfEol(buf, eolPos) - begin + eol.length : -1};
+            final int nextEolPos = eolPos != -1 ? indexOfEol(buf, eolPos) : -1;
+            return new int[]{begin, nextEolPos != -1 ? nextEolPos - begin + eol.length : -1};
         }
         return new int[]{startInBuff, eolPos != -1 ? eolPos - startInBuff + eol.length : -1};
     }
