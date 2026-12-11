@@ -50,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -127,7 +128,10 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
                 public void emitHtml(@NonNull String html) {
                     final int inCount = getIncomingCount();
                     LOGGER.log(Level.FINEST, "emitting {0} @{1}/{2}", new Object[]{html, inCount, s.length()});
-                    text.addMarkup(inCount, html);
+                    // The default colors start the line, after the timestamp that Timestamper put in front of it. Another annotator,
+                    // such as the one of Timestamper that hides the plain-text timestamp, may have started a tag at the beginning
+                    // of the line that ends inside it. A tag that starts there and ends later would then overlap it.
+                    text.addMarkup(inCount == 0 ? timestampPrefixLength(s) : inCount, html);
                     hideIfNeeded(inCount, "");
                 }
 
@@ -213,6 +217,11 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
      */
     private static boolean hasTimestampPrefix(String line) {
         return TIMESTAMP_PREFIX.matcher(line).find();
+    }
+
+    private static int timestampPrefixLength(String line) {
+        final Matcher matcher = TIMESTAMP_PREFIX.matcher(line);
+        return matcher.find() ? matcher.end() : 0;
     }
 
     @CheckForNull

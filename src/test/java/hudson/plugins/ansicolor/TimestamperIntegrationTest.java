@@ -40,6 +40,21 @@ class TimestamperIntegrationTest extends JenkinsTestSupport {
 
     @Issue("275")
     @Test
+    void defaultColorsStartAfterTheHiddenTimestamp(JenkinsRule jenkinsRule) throws Exception {
+        final WorkflowJob job = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p");
+        job.setDefinition(new CpsFlowDefinition("timestamps { ansiColor('vga') { echo 'plain \u001B[32mgreen\u001B[0m' } }", true));
+        final WorkflowRun run = jenkinsRule.assertBuildStatusSuccess(job.scheduleBuild2(0));
+        final StringWriter writer = new StringWriter();
+        run.getLogText().writeHtmlTo(0L, writer);
+        final String html = writer.toString();
+        // The span that hides the plain-text timestamp must end before the span of the default colors starts, or the browser
+        // pairs the closing tags the wrong way round and hides the rest of the line.
+        assertTrue(html.matches("(?s).*<span style=\"display: none\">\\[[^\\]<]+\\]</span> <span style=\"background-color: #000000;color: #AAAAAA;\">plain .*"),
+            "The default colors overlap the hidden timestamp:\n" + html);
+    }
+
+    @Issue("275")
+    @Test
     void defaultColorsDoNotBreakLineAfterTimestamp(JenkinsRule jenkinsRule) throws Exception {
         final WorkflowJob job = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p");
         job.setDefinition(new CpsFlowDefinition("timestamps { ansiColor('vga') { echo 'plain \u001B[32mgreen\u001B[0m' } }", true));
