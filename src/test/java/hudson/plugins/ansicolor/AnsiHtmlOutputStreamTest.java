@@ -592,6 +592,17 @@ class AnsiHtmlOutputStreamTest {
     }
 
     @Test
+    void testTputResetSequence() throws IOException {
+        // tput sgr0 emits ESC ( B ESC [ m
+        assertThatAnnotateIs("a\033[33mhighlight \033(B\033[mnormal", "a<span style=\"color: #CDCD00;\">highlight </span>normal");
+    }
+
+    @Test
+    void testTwentyFourBitColor() throws IOException {
+        assertThatAnnotateIs("\033[38;2;255;0;0mred\033[0m", "<span style=\"color: #FF0000;\">red</span>");
+    }
+
+    @Test
     void testFontDefault() throws IOException {
         assertThatAnnotateIs("(\033[10m)", "()");
     }
