@@ -9,6 +9,10 @@ import hudson.plugins.ansicolor.action.ActionNote;
 import hudson.plugins.ansicolor.action.ColorizedAction;
 import hudson.util.ListBoxModel;
 import jenkins.model.Jenkins;
+import org.jenkinsci.plugins.workflow.flow.FlowExecution;
+import org.jenkinsci.plugins.workflow.flow.FlowExecutionOwner;
+import org.jenkinsci.plugins.workflow.graph.FlowNode;
+import org.jenkinsci.plugins.workflow.graph.StepNode;
 import org.jenkinsci.plugins.workflow.log.TaskListenerDecorator;
 import org.jenkinsci.plugins.workflow.steps.*;
 import org.kohsuke.stapler.DataBoundConstructor;
@@ -120,6 +124,20 @@ public class AnsiColorStep extends Step {
     private static class AnsiColorExecution extends BodyExecutionCallback {
         private static final Logger LOGGER = Logger.getLogger(AnsiColorExecution.class.getName());
 
+        /**
+         * Plugins that decorate the log of a pipeline with a {@link TaskListenerDecorator.Factory}. They buffer a line until it ends,
+         * so a console note that is not followed by a newline never reaches the log. An empty line is needed only while one is active.
+         */
+        private static final String[] LOG_DECORATORS = {"timestamper.pipeline.GlobalDecorator", "logstash.pipeline.GlobalDecorator"};
+
+        /**
+         * Name of the step that Timestamper provides to timestamp the log of a block.
+         */
+        private static final String TIMESTAMPS_STEP = "timestamps";
+
+        /**
+         * Other plugins that need the empty line whenever they are installed.
+         */
         private static final Map<Class<?>, String[]> EXTENSIONS_NL = new HashMap<>();
 
         private final String colorMapName;
@@ -128,10 +146,6 @@ public class AnsiColorStep extends Step {
 
         static {
             EXTENSIONS_NL.put(DynamicContext.Typed.class, new String[]{"kubernetes.pipeline.SecretsMasker"});
-            EXTENSIONS_NL.put(TaskListenerDecorator.Factory.class, new String[]{
-                "timestamper.pipeline.GlobalDecorator",
-                "logstash.pipeline.GlobalDecorator",
-            });
             EXTENSIONS_NL.put(StepDescriptor.class, new String[]{"plugins.pipeline.maven"});
         }
 
@@ -164,7 +178,7 @@ public class AnsiColorStep extends Step {
                 if (taskListener != null && run != null) {
                     run.addAction(action);
                     taskListener.annotate(new ActionNote(action));
-                    ensureRendering(taskListener);
+                    ensureRendering(context, taskListener);
                     final ColorizedAction currentAction = new ColorizedAction(action.getColorMapName(), ColorizedAction.Command.CURRENT);
                     if (action.getCommand().equals(ColorizedAction.Command.START)) {
                         run.addAction(currentAction);
@@ -177,17 +191,45 @@ public class AnsiColorStep extends Step {
             }
         }
 
-        private boolean needsPrintln() {
+        private boolean needsPrintln(StepContext context) {
             if (needsPrintln == null) {
-                needsPrintln = EXTENSIONS_NL.entrySet().stream().anyMatch(e ->
+                needsPrintln = isLogDecorated(context) || EXTENSIONS_NL.entrySet().stream().anyMatch(e ->
                     ExtensionList.lookup(e.getKey()).stream().map(ext -> ext.getClass().getName()).anyMatch(n -> Arrays.stream(e.getValue()).anyMatch(n::contains))
                 );
             }
             return needsPrintln;
         }
 
-        private void ensureRendering(TaskListener taskListener) {
-            if (needsPrintln()) {
+        private static boolean isLogDecorated(StepContext context) {
+            try {
+                final FlowExecution execution = context.get(FlowExecution.class);
+                final FlowExecutionOwner owner = execution != null ? execution.getOwner() : null;
+                for (TaskListenerDecorator.Factory factory : ExtensionList.lookup(TaskListenerDecorator.Factory.class)) {
+                    final String name = factory.getClass().getName();
+                    if (Arrays.stream(LOG_DECORATORS).anyMatch(name::contains) && (owner == null || factory.of(owner) != null)) {
+                        return true;
+                    }
+                }
+                final FlowNode node = context.get(FlowNode.class);
+                if (node != null) {
+                    for (FlowNode block : node.iterateEnclosingBlocks()) {
+                        if (block instanceof StepNode) {
+                            final StepDescriptor descriptor = ((StepNode) block).getDescriptor();
+                            if (descriptor != null && TIMESTAMPS_STEP.equals(descriptor.getFunctionName())) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+                return false;
+            } catch (IOException | InterruptedException e) {
+                LOGGER.log(Level.WARNING, "Could not tell whether the log is decorated, assuming that it is.", e);
+                return true;
+            }
+        }
+
+        private void ensureRendering(StepContext context, TaskListener taskListener) {
+            if (needsPrintln(context)) {
                 taskListener.getLogger().println();
             }
         }

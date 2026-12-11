@@ -233,6 +233,15 @@ class AnsiColorStepTest {
         assertNlsOnRunningPipeline(jenkinsRule);
     }
 
+    @Issue("255")
+    @Test
+    void printsNoAdditionalNlWhenLogDecoratorIsNotActive(JenkinsRule jenkinsRule) throws Exception {
+        ExtensionList.lookup(TaskListenerDecorator.Factory.class).add(0, new GlobalDecorator(false));
+        ExtensionList.lookup(TaskListenerDecorator.Factory.class).add(0, new hudson.plugins.ansicolor.mock.logstash.pipeline.GlobalDecorator(false));
+        final String html = renderPipelineWithAnsiColorStep(jenkinsRule);
+        assertThat(html, not(containsString("[Pipeline] {" + System.lineSeparator() + System.lineSeparator())));
+    }
+
     @Issue("218")
     @Test
     void canUseAndReportGlobalColorMapName(JenkinsRule jenkinsRule) throws Exception {
@@ -310,6 +319,13 @@ class AnsiColorStepTest {
     }
 
     private void assertNlsOnRunningPipeline(JenkinsRule jenkinsRule) throws Exception {
+        final String html = renderPipelineWithAnsiColorStep(jenkinsRule);
+        final String nl = System.lineSeparator();
+        assertThat(html, containsString("ansiColor" + nl + "[Pipeline] {" + nl + nl));
+        assertThat(html, containsString("[Pipeline] }" + nl + nl + "[Pipeline] // ansiColor"));
+    }
+
+    private String renderPipelineWithAnsiColorStep(JenkinsRule jenkinsRule) throws Exception {
         final String script = "ansiColor('xterm') {\n" +
             "echo '\033[34mHello\033[0m \033[33mcolorful\033[0m \033[35mworld!\033[0m'" +
             "}";
@@ -318,12 +334,9 @@ class AnsiColorStepTest {
         jenkinsRule.assertBuildStatusSuccess(project.scheduleBuild2(0));
         StringWriter writer = new StringWriter();
         assertTrue(project.getLastBuild().getLogText().writeHtmlTo(0, writer) > 0);
-        final String html = writer.toString().replaceAll("<!--.+?-->", "")
+        return writer.toString().replaceAll("<!--.+?-->", "")
             .replaceAll("</span>", "")
             .replaceAll("<span.+?>", "")
             .replaceAll("<div.+?/div>", "");
-        final String nl = System.lineSeparator();
-        assertThat(html, containsString("ansiColor" + nl + "[Pipeline] {" + nl + nl));
-        assertThat(html, containsString("[Pipeline] }" + nl + nl + "[Pipeline] // ansiColor"));
     }
 }
