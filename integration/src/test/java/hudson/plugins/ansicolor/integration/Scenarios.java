@@ -23,7 +23,6 @@ final class Scenarios {
     private static final String TWO_LINES = "\n    echo 'test_reader " + ESC + "[32mPASSED" + ESC + "[0m'\n    echo 'test_writer " + ESC + "[31mFAILED" + ESC + "[0m'\n";
     private static final String ALL_PIPELINES = "j.getExtensionList(hudson.plugins.timestamper.TimestamperConfig).get(0).with { setAllPipelines(true); save() }";
     private static final String HIDDEN_BY_DEFAULT_COLORS = "The default colors hide the line after the Timestamper timestamp, fixed by pull request 431.";
-    private static final String EXTRA_EMPTY_LINE = "The marker that ansiColor prints makes Timestamper show an empty line, fixed by pull request 433.";
     private static final String PLAIN_GREEN = "echo 'plain " + ESC + "[32mgreen" + ESC + "[0m'";
 
     private Scenarios() {
@@ -51,7 +50,7 @@ final class Scenarios {
             Scenario.named("freestyle").issue("216")
                     .freestyle("set +x; printf 'test_reader \\033[32mPASSED\\033[0m\\n'; printf 'test_writer \\033[31mFAILED\\033[0m\\n'")
                     .checks(colored("PASSED", GREEN), colored("FAILED", RED), noRawEscapes()),
-            Scenario.named("timestamper-installed-not-used").issue("255").plugins("timestamper").pipeline(step(TWO_LINES)).xfail(EXTRA_EMPTY_LINE)
+            Scenario.named("timestamper-installed-not-used").issue("255").plugins("timestamper").pipeline(step(TWO_LINES))
                     .checks(colored("PASSED", GREEN), noRawEscapes(), noEmptyLines()),
             Scenario.named("timestamper-all-pipelines").issue("193").plugins("timestamper").setup(ALL_PIPELINES).pipeline(step(TWO_LINES))
                     .checks(colored("PASSED", GREEN), colored("FAILED", RED), noRawEscapes(), hasTimestamps()),

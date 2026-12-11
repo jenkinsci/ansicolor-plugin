@@ -207,30 +207,28 @@ class AnsiColorStepTest {
         });
     }
 
+    @Issue({"222", "223", "255"})
     @Test
-    void willPrintAdditionalNlOnKubernetesPlugin(JenkinsRule jenkinsRule) throws Exception {
+    void printsNeitherMarkerNorAdditionalNlWhateverLogDecoratorsAreInstalled(JenkinsRule jenkinsRule) throws Exception {
         ExtensionList.lookup(DynamicContext.Typed.class).add(0, new SecretsMasker());
-        assertNlsOnRunningPipeline(jenkinsRule);
-    }
-
-    @Test
-    void willPrintAdditionalNlOnTimestamperPlugin(JenkinsRule jenkinsRule) throws Exception {
         ExtensionList.lookup(TaskListenerDecorator.Factory.class).add(0, new GlobalDecorator());
-        assertNlsOnRunningPipeline(jenkinsRule);
-    }
-
-    @Issue("222")
-    @Test
-    void willPrintAdditionalNlOnLogstashPlugin(JenkinsRule jenkinsRule) throws Exception {
         ExtensionList.lookup(TaskListenerDecorator.Factory.class).add(0, new hudson.plugins.ansicolor.mock.logstash.pipeline.GlobalDecorator());
-        assertNlsOnRunningPipeline(jenkinsRule);
-    }
-
-    @Issue("223")
-    @Test
-    void willPrintAdditionalNlOnPipelineMavenPlugin(JenkinsRule jenkinsRule) throws Exception {
         ExtensionList.lookup(StepDescriptor.class).add(0, new WithMavenStep.DescriptorImpl());
-        assertNlsOnRunningPipeline(jenkinsRule);
+        final String script = "ansiColor('xterm') {\n" +
+            "echo '\033[34mHello\033[0m \033[33mcolorful\033[0m \033[35mworld!\033[0m'" +
+            "}";
+        final WorkflowJob project = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p");
+        project.setDefinition(new CpsFlowDefinition(script, true));
+        jenkinsRule.assertBuildStatusSuccess(project.scheduleBuild2(0));
+        StringWriter writer = new StringWriter();
+        assertTrue(project.getLastBuild().getLogText().writeHtmlTo(0, writer) > 0);
+        final String rendered = writer.toString().replaceAll("<!--.+?-->", "");
+        assertThat(rendered, containsString("<span style=\"color: #1E90FF;\">Hello</span>"));
+        assertThat(rendered, not(containsString("data-ansicolor-action")));
+        final String nl = System.lineSeparator();
+        final String text = rendered.replaceAll("</span>", "").replaceAll("<span.+?>", "");
+        assertThat(text, containsString("ansiColor" + nl + "[Pipeline] {" + nl + "[Pipeline] echo"));
+        assertThat(text, containsString("[Pipeline] }" + nl + "[Pipeline] // ansiColor"));
     }
 
     @Issue("218")
@@ -286,6 +284,29 @@ class AnsiColorStepTest {
         );
     }
 
+    @Test
+    void usesTheColorMapOfTheInnermostBlockAlsoWhenItHasNoName(JenkinsRule jenkinsRule) throws Exception {
+        final String script = "ansiColor('vga') {\n" +
+            "    echo '\033[32mouter\033[0m'\n" +
+            "    ansiColor {\n" +
+            "        echo '\033[32minner\033[0m'\n" +
+            "    }\n" +
+            "    echo '\033[32mouter again\033[0m'\n" +
+            "}";
+        assertOutputOnRunningPipeline(
+            jenkinsRule,
+            Arrays.asList(
+                "<span style=\"color: #00AA00;\">outer</span>",
+                "<span style=\"color: #00CD00;\">inner</span>",
+                "<span style=\"color: #00AA00;\">outer again</span>"
+            ),
+            Arrays.asList(
+                "\033[32m"
+            ),
+            script
+        );
+    }
+
     @Issue("JENKINS-66684")
     @Test
     void canGetConstructorParametersForSnippetGenerator(JenkinsRule jenkinsRule) {
@@ -307,23 +328,5 @@ class AnsiColorStepTest {
         for (String notExpected : notExpectedOutput) {
             assertThat(html, not(containsString(notExpected)));
         }
-    }
-
-    private void assertNlsOnRunningPipeline(JenkinsRule jenkinsRule) throws Exception {
-        final String script = "ansiColor('xterm') {\n" +
-            "echo '\033[34mHello\033[0m \033[33mcolorful\033[0m \033[35mworld!\033[0m'" +
-            "}";
-        final WorkflowJob project = jenkinsRule.jenkins.createProject(WorkflowJob.class, "willPrintAdditionalNlOnKubernetesPlugin");
-        project.setDefinition(new CpsFlowDefinition(script, true));
-        jenkinsRule.assertBuildStatusSuccess(project.scheduleBuild2(0));
-        StringWriter writer = new StringWriter();
-        assertTrue(project.getLastBuild().getLogText().writeHtmlTo(0, writer) > 0);
-        final String html = writer.toString().replaceAll("<!--.+?-->", "")
-            .replaceAll("</span>", "")
-            .replaceAll("<span.+?>", "")
-            .replaceAll("<div.+?/div>", "");
-        final String nl = System.lineSeparator();
-        assertThat(html, containsString("ansiColor" + nl + "[Pipeline] {" + nl + nl));
-        assertThat(html, containsString("[Pipeline] }" + nl + nl + "[Pipeline] // ansiColor"));
     }
 }
