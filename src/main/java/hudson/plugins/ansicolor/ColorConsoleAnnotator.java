@@ -238,7 +238,9 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
         return null;
     }
 
-    @Extension
+    // Runs after other console annotators (e.g. Line Numbers). They add the closing tag of their markup at the end of the line, which
+    // has to end up in front of the end of the HTML comment hiding an escape sequence there, not inside of it.
+    @Extension(ordinal = -1000)
     public static final class Factory extends ConsoleAnnotatorFactory<Object> {
 
         @Override
