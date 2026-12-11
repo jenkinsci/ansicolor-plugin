@@ -4,32 +4,25 @@
 [![Jenkins Plugins](https://img.shields.io/jenkins/plugin/v/ansicolor)](https://plugins.jenkins.io/ansicolor/)
 [![Jenkins Plugin installs](https://img.shields.io/jenkins/plugin/i/ansicolor)](https://plugins.jenkins.io/ansicolor/)
 
-This plugin adds support for standard ANSI escape sequences, including color, to Console Output.
+This plugin adds support for standard ANSI escape sequences, including color, to the console output. It is listed on the [Jenkins plugins site](https://plugins.jenkins.io/ansicolor/).
 
-This plugin is available [here](http://repo.jenkins-ci.org/releases/org/jenkins-ci/plugins/ansicolor/)
-and has [a page](https://wiki.jenkins-ci.org/display/JENKINS/AnsiColor+Plugin) on the Jenkins Wiki.
+## Installation
 
-# Install
-
-#### Using Plugin Manager
+Install _AnsiColor_ from the plugin manager.
 
 ![install](images/ansicolor-install.png "Install AnsiColor")
 
-#### Using Jenkins CLI client
+Or use the Jenkins CLI client.
 
-```
+```sh
 java -jar jenkins-cli.jar install-plugin ansicolor
 ```
-# Enable
 
-## In a Pipeline
+## Usage
 
-There are 2 ways to explicitly enable `ansicolor` functionality in a pipeline: as a build wrapper - the cleanest and most preferable one
-or as a pipeline step - good for quick checks when you only need part of the output colored.
+### Build Wrapper in a Pipeline
 
-### Build wrapper
-
-Can be used to colorize the *whole* output of a pipeline build. Here is an example rendering a colorful message.
+Use the build wrapper to colorize the whole output of a pipeline build. This is the cleanest option.
 
 ```groovy
 pipeline {
@@ -47,9 +40,9 @@ pipeline {
 }
 ```
 
-### Pipeline step
+### Pipeline Step
 
-With the following syntax you can use the plugin without allocating a node or a separate build wrapper.
+Use the step to colorize only part of the output. It needs no node and no build wrapper.
 
 ```groovy
 ansiColor('css') {
@@ -64,7 +57,7 @@ ansiColor('vga') {
 }
 ```
 
-The `TERM` environment variable will be set to the provided name inside the block scope.
+The `TERM` environment variable is set to the color map name inside the block.
 
 ```groovy
 ansiColor('xterm') {
@@ -73,13 +66,9 @@ ansiColor('xterm') {
 }
 ```
 
-## Colormaps
+### Traditional Job
 
-The argument to the ansiColor function can be either `xterm`, `vga`, `gnome-terminal` or `css`. This defines which colors Jenkins should show for some of the escape codes. The exact color values used in each set are defined in [AnsiColorMap.java](src/main/java/hudson/plugins/ansicolor/AnsiColorMap.java#L79).
-
-## In a traditional job
-
-Traditional, Jenkins UI defined jobs, can also take advantage of `ansicolor` by enabling it under "Build Environment" settings.
+Jobs that you define in the Jenkins user interface enable `ansicolor` under _Build Environment_.
 
 ![enable](images/ansicolor-enable.png "Enable AnsiColor")
 
@@ -87,90 +76,67 @@ Example output:
 
 ![color](images/ansicolor.png "Color with AnsiColor")
 
-# Customize
+### Trying It
 
-![color](images/ansicolor-config.png "Customize colors used by AnsiColor")
+Create a job that runs the following shell script, with _Color the ANSI Console Output_ checked.
 
-
-## In global settings
-
-This option is the most suitable when you already have a large amount of jobs and you would like to enable `ansicolor` functionality for all of them in one go.
-In order to use it you need to specify _Global color map for all builds_ on the Global configuration page available under:
+```sh
+printf "\e[31mHello World\e[0m\n"
+printf "Normal \e[1mBold\e[0m\n"
+printf "Normal \e[4mUnderlined\e[0m\n"
 ```
-Jenkins -> Manage Jenkins -> Configure System
-```
-
-
-# Misc
-
-## Does it Even Work?
-
-Create a job in Jenkins that executes the following shell script. Don't forget to check the "Color the ANSI Console Output" option.
-
-    printf "\e[31mHello World\e[0m\n"
-    printf "Normal \e[1mBold\e[0m\n"
-    printf "Normal \e[4mUnderlined\e[0m\n"
 
 ![color](images/ansicolor-works.png "It works!")
 
-Check out [this guide](http://misc.flogisoft.com/bash/tip_colors_and_formatting) for more examples.
+See [this guide](http://misc.flogisoft.com/bash/tip_colors_and_formatting) for more examples.
 
-## Notes on the shells Zsh and Bash
+## Configuration
 
-If you commonly use **Zsh** as your login shell, it's important to keep in mind
-that the `echo` command (shell builtin) supports character escaping.
+![color](images/ansicolor-config.png "Customize colors used by AnsiColor")
 
-**Bash** however, does not.
+### Color Maps
 
-This can cause you a bit of confusion. For example, if you test your
-shell scripts (which use `echo`) in Zsh, and they work fine.  Then you
-try to run them as part of a job on Jenkins (which will use be using
-Bash by default), it's quite possible you won't see colorized output,
-instead, you only see the ANSI control codes, still embedded in your
-text.
+The argument to `ansiColor` is one of `xterm`, `vga`, `gnome-terminal` or `css`. It defines which colors Jenkins shows for the escape codes. The color values of each map are in [AnsiColorMap.java](src/main/java/hudson/plugins/ansicolor/AnsiColorMap.java#L79).
 
-There are ways around this, however, we recommend you use the `printf`
-command instead. It'll _just work_ everywhere, and allow `\e`, `\033`
-or `\x1b` to be used as the escape character.
+### Global Color Map
 
-For example:
+To enable `ansicolor` for all jobs at once, set _Global color map for all builds_ under _Manage Jenkins_, _Configure System_.
 
-    printf "\e[31mHello\e[0m\n"
-    printf "\033[31mHello\033[0m\n"
-    printf "\x1b[31mHello\x1b[0m\n"
+## Supported ANSI Codes
 
-Will all print Hello in red on any system / shell that has `printf` (ie. anything POSIX compliant)
+Most of the attributes and color modes in [ANSI escape code](https://en.wikipedia.org/wiki/ANSI_escape_code) are supported, including:
 
-## Supported ANSI Color Codes and Attributes
-
-Most of the attributes and color modes described at [wikipedia/ANSI escape code](https://en.wikipedia.org/wiki/ANSI_escape_code)
-were supported, including:
-
-- attributes bold / italic / underline / negative / conceal / crossed-out / framed / overlined
+- attributes bold, italic, underline, negative, conceal, crossed-out, framed and overlined
 - standard text colors 30-37 and background colors 40-47
 - high intensity text colors 90-97 and background colors 100-107 (aixterm)
 - xterm 256 colors and ISO-8613-3 24 bit colors (38 and 48)
 
-Not supported attributes:
+These are not supported: faint, blink, font switching, encircled and the ideogram attributes 60-65.
 
-- faint
-- blink
-- font switching
-- encircled
-- ideogram attributes 60-65
+## Troubleshooting
 
-The `colorize` ruby library, for example, emits high intensity codes when using the "light" color options.
+### Shells
 
-## Colorizing Ruby RSpec Output
+The `echo` builtin of **Zsh** expands escape characters, and the one of **Bash** does not. A script that works in Zsh can show raw escape codes in a Jenkins job, which runs Bash by default. Use `printf`, which works in every POSIX shell and accepts `\e`, `\033` or `\x1b` as the escape character.
 
-RSpec formatters detect whether RSpec is running in a terminal or not, therefore suppressing color output under Jenkins. Specify `--colour --tty` when calling rspec or add it to your `.rspec` file.
+```sh
+printf "\e[31mHello\e[0m\n"
+printf "\033[31mHello\033[0m\n"
+printf "\x1b[31mHello\x1b[0m\n"
+```
 
-# Release Notes
+### RSpec
 
-Releases are published continuously, and each one has a version such as `542.v03d235fee02d`. Release notes are generated from pull request titles and labels, and are available on the [GitHub releases](https://github.com/jenkinsci/ansicolor-plugin/releases) page. Notes for versions up to 1.0.2 are in the history of `CHANGELOG.md` in Git.
+RSpec formatters detect whether they run in a terminal and suppress colors under Jenkins. Pass `--colour --tty` to `rspec`, or add it to your `.rspec` file.
 
-# License
+## Release Notes
 
-The ANSI Color Plugin is licensed under the MIT License.
+Releases are published continuously, and each one has a version such as `542.v03d235fee02d`. Release notes are generated from pull request titles and labels, and are on the [GitHub releases](https://github.com/jenkinsci/ansicolor-plugin/releases) page. Notes for versions up to 1.0.2 are in the history of `CHANGELOG.md` in Git.
 
-It uses [JANSI](https://github.com/fusesource/jansi/) (Apache 2.0 License).
+## Contributing
+
+See [CONTRIBUTING](CONTRIBUTING.md) to build and test the plugin, run it in a container and open a pull request. Coding agents also read [AGENTS](AGENTS.md).
+
+## License
+
+The ANSI Color Plugin is licensed under the [MIT License](LICENSE). It uses [JANSI](https://github.com/fusesource/jansi/) (Apache 2.0 License).
