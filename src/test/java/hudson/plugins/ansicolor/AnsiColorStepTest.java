@@ -6,7 +6,11 @@ import hudson.plugins.ansicolor.mock.kubernetes.pipeline.SecretsMasker;
 import hudson.plugins.ansicolor.mock.plugins.pipeline.maven.WithMavenStep;
 import hudson.plugins.ansicolor.mock.timestamper.pipeline.GlobalDecorator;
 import jenkins.model.Jenkins;
+import org.jenkinsci.plugins.workflow.actions.LogAction;
 import org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition;
+import org.jenkinsci.plugins.workflow.cps.nodes.StepAtomNode;
+import org.jenkinsci.plugins.workflow.graph.FlowNode;
+import org.jenkinsci.plugins.workflow.graphanalysis.DepthFirstScanner;
 import org.jenkinsci.plugins.workflow.job.WorkflowJob;
 import org.jenkinsci.plugins.workflow.job.WorkflowRun;
 import org.jenkinsci.plugins.workflow.log.TaskListenerDecorator;
@@ -18,7 +22,9 @@ import org.jvnet.hudson.test.Issue;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 
+import java.io.IOException;
 import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collection;
@@ -29,6 +35,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -53,6 +60,60 @@ class AnsiColorStepTest {
             html.replaceAll("<!--.+?-->", "").matches("(?s).*<span style=\"color: #CD0000;\">red</span>.*"),
             "Failed to match color attribute in following HTML log output:\n" + html
         );
+    }
+
+    @Issue({"207", "325"})
+    @Test
+    void colorsLogOfSingleStepInsideAnsiColorBlock(JenkinsRule jenkinsRule) throws Exception {
+        WorkflowJob p = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p");
+        p.setDefinition(new CpsFlowDefinition(
+            "echo 'outside \\u001B[31mnot colored\\u001B[0m'\n"
+                + "ansiColor('xterm') {\n"
+                + "  echo 'inside \\u001B[31mred\\u001B[0m'\n"
+                + "}"
+            , true));
+        WorkflowRun run = jenkinsRule.assertBuildStatusSuccess(p.scheduleBuild2(0));
+        final String inside = stepLogHtml(run, "inside");
+        assertTrue(inside.replaceAll("<!--.+?-->", "").contains("<span style=\"color: #CD0000;\">red</span>"), "Step log is not colorized:\n" + inside);
+        final String outside = stepLogHtml(run, "outside");
+        assertFalse(outside.contains("<span style=\"color"), "Step log outside ansiColor must not be colorized:\n" + outside);
+    }
+
+    @Issue("207")
+    @Test
+    void colorsLogOfSingleStepInsideWrapBlock(JenkinsRule jenkinsRule) throws Exception {
+        WorkflowJob p = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p");
+        p.setDefinition(new CpsFlowDefinition(
+            "node {\n"
+                + "  wrap([$class: 'AnsiColorBuildWrapper', colorMapName: 'xterm']) {\n"
+                + "    echo 'inside \\u001B[31mred\\u001B[0m'\n"
+                + "  }\n"
+                + "}"
+            , true));
+        WorkflowRun run = jenkinsRule.assertBuildStatusSuccess(p.scheduleBuild2(0));
+        final String inside = stepLogHtml(run, "inside");
+        assertTrue(inside.replaceAll("<!--.+?-->", "").contains("<span style=\"color: #CD0000;\">red</span>"), "Step log is not colorized:\n" + inside);
+    }
+
+    private static String stepLogHtml(WorkflowRun run, String text) throws Exception {
+        final FlowNode node = new DepthFirstScanner().findFirstMatch(run.getExecution(), n -> {
+            final LogAction action = n.getAction(LogAction.class);
+            try {
+                return action != null && n instanceof StepAtomNode && readRaw(action).contains(text);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        assertNotNull(node, "No step with log containing " + text);
+        final StringWriter writer = new StringWriter();
+        node.getAction(LogAction.class).getLogText().writeHtmlTo(0L, writer);
+        return writer.toString();
+    }
+
+    private static String readRaw(LogAction action) throws IOException {
+        final StringWriter w = new StringWriter();
+        action.getLogText().writeLogTo(0L, w);
+        return w.toString();
     }
 
     @Issue("180")

@@ -35,8 +35,11 @@ import hudson.plugins.ansicolor.action.LineIdentifier;
 import jenkins.model.Jenkins;
 import org.apache.commons.io.output.CountingOutputStream;
 import org.apache.commons.text.StringEscapeUtils;
+import org.jenkinsci.plugins.workflow.actions.ArgumentsAction;
 import org.jenkinsci.plugins.workflow.flow.FlowExecutionOwner;
 import org.jenkinsci.plugins.workflow.graph.FlowNode;
+import org.jenkinsci.plugins.workflow.graph.StepNode;
+import org.jenkinsci.plugins.workflow.steps.StepDescriptor;
 
 import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.NonNull;
@@ -44,6 +47,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -70,10 +74,11 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
 
     private long lineNo;
 
-    private ColorConsoleAnnotator(String defaultColorMapName, LineIdentifier lineIdentifier, long startLineNo) {
+    private ColorConsoleAnnotator(String defaultColorMapName, LineIdentifier lineIdentifier, long startLineNo, @CheckForNull String colorMapName) {
         this.defaultColorMapName = defaultColorMapName;
         this.lineIdentifier = lineIdentifier;
         this.lineNo = startLineNo;
+        this.colorMapName = colorMapName;
     }
 
     @Override
@@ -227,11 +232,46 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
 
         @Override
         public ConsoleAnnotator<Object> newInstance(Object context) {
-            return newInstance(context, 0);
+            // The log of a single step does not contain the note starting the enclosing ansiColor block, so look it up.
+            return newInstance(context, 0, enclosingColorMapName(context));
         }
 
         private ConsoleAnnotator<Object> newInstance(Object context, long startLineNo) {
-            return new ColorConsoleAnnotator(Jenkins.get().getDescriptorByType(AnsiColorBuildWrapper.DescriptorImpl.class).getGlobalColorMapName(), new LineIdentifier(), startLineNo);
+            return newInstance(context, startLineNo, null);
+        }
+
+        private ConsoleAnnotator<Object> newInstance(Object context, long startLineNo, @CheckForNull String colorMapName) {
+            return new ColorConsoleAnnotator(Jenkins.get().getDescriptorByType(AnsiColorBuildWrapper.DescriptorImpl.class).getGlobalColorMapName(), new LineIdentifier(), startLineNo, colorMapName);
+        }
+
+        /**
+         * Finds the color map of the innermost ansiColor block enclosing a step, when only the log of that step is being rendered.
+         */
+        @CheckForNull
+        private static String enclosingColorMapName(Object context) {
+            if (!(context instanceof FlowNode) || Jenkins.get().getPlugin("workflow-api") == null) {
+                return null;
+            }
+            for (FlowNode block : ((FlowNode) context).iterateEnclosingBlocks()) {
+                if (!(block instanceof StepNode)) {
+                    continue;
+                }
+                final StepDescriptor descriptor = ((StepNode) block).getDescriptor();
+                final Map<String, Object> arguments = ArgumentsAction.getArguments(block);
+                Object colorMapName = null;
+                if (descriptor instanceof AnsiColorStep.StepDescriptorImpl) {
+                    colorMapName = arguments.get("colorMapName");
+                } else if (descriptor != null && "wrap".equals(descriptor.getFunctionName()) && arguments.get("delegate") instanceof Map) {
+                    final Map<?, ?> delegate = (Map<?, ?>) arguments.get("delegate");
+                    if (AnsiColorBuildWrapper.class.getSimpleName().equals(delegate.get("$class"))) {
+                        colorMapName = delegate.get("colorMapName");
+                    }
+                }
+                if (colorMapName instanceof String) {
+                    return (String) colorMapName;
+                }
+            }
+            return null;
         }
     }
 }
