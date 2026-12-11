@@ -1,10 +1,18 @@
 package hudson.plugins.ansicolor;
 
+import org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition;
+import org.jenkinsci.plugins.workflow.job.WorkflowJob;
+import org.jenkinsci.plugins.workflow.job.WorkflowRun;
 import org.junit.jupiter.api.Test;
+import org.jvnet.hudson.test.Issue;
 import org.jvnet.hudson.test.JenkinsRule;
 import org.jvnet.hudson.test.junit.jupiter.WithJenkins;
 
+import java.io.StringWriter;
 import java.util.Arrays;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @WithJenkins
 class TimestamperIntegrationTest extends JenkinsTestSupport {
@@ -28,6 +36,19 @@ class TimestamperIntegrationTest extends JenkinsTestSupport {
             "}" +
             "}";
         canTriggerFunctionality(jenkinsRule, script);
+    }
+
+    @Issue("275")
+    @Test
+    void defaultColorsDoNotBreakLineAfterTimestamp(JenkinsRule jenkinsRule) throws Exception {
+        final WorkflowJob job = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p");
+        job.setDefinition(new CpsFlowDefinition("timestamps { ansiColor('vga') { echo 'plain \u001B[32mgreen\u001B[0m' } }", true));
+        final WorkflowRun run = jenkinsRule.assertBuildStatusSuccess(job.scheduleBuild2(0));
+        final StringWriter writer = new StringWriter();
+        run.getLogText().writeHtmlTo(0L, writer);
+        final String html = writer.toString();
+        assertTrue(html.contains("<span style=\"background-color: #000000;color: #AAAAAA;\">"), "Default colors are not applied:\n" + html);
+        assertFalse(html.contains("<div style=\"background-color"), "A block element after the timestamp breaks the line:\n" + html);
     }
 
     private void canTriggerFunctionality(JenkinsRule jenkinsRule, String script) throws Exception {

@@ -50,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 /**
  * Applies ANSI coloration to log files where requested.
@@ -61,6 +62,8 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
     private static final long serialVersionUID = 1;
 
     private static final Factory FACTORY = new Factory();
+
+    private static final Pattern TIMESTAMP_PREFIX = Pattern.compile("^\\[\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z] ");
 
     private final String defaultColorMapName;
 
@@ -164,7 +167,7 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
             // We need to reopen tags that were still open at the end of the previous line so the stream's state is
             // correct in case those tags are closed in the middle of this line.
             try (
-                AnsiHtmlOutputStream ansiOs = new AnsiHtmlOutputStream(outgoing, colorMap, emitter, openTags);
+                AnsiHtmlOutputStream ansiOs = new AnsiHtmlOutputStream(outgoing, colorMap, emitter, openTags, hasTimestampPrefix(s));
                 CountingOutputStream incoming = new CountingOutputStream(ansiOs)
             ) {
                 emitter.incoming = incoming;
@@ -202,6 +205,14 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
         }
         openTags = nextOpenTags;
         return this;
+    }
+
+    /**
+     * Timestamper writes a timestamp in front of the line and renders it as an inline element later on. A block element
+     * must not be used for the default colors then, as it would move the line below the timestamp.
+     */
+    private static boolean hasTimestampPrefix(String line) {
+        return TIMESTAMP_PREFIX.matcher(line).find();
     }
 
     @CheckForNull
