@@ -49,6 +49,7 @@ import edu.umd.cs.findbugs.annotations.NonNull;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -68,7 +69,17 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
 
     private static final Factory FACTORY = new Factory();
 
-    private static final Pattern NEW_NODE = Pattern.compile("<span class=\"pipeline-new-node\"[^>]*? nodeId=\"(\\d+)\"");
+    /**
+     * The note of a node. The attributes after the id are optional: a block that starts or ends has a start id, and a node in a block
+     * has the id of that block. When Pipeline writes them in another order they are missed and the flow graph is read for the node.
+     */
+    private static final Pattern NEW_NODE = Pattern.compile("<span class=\"pipeline-new-node\"[^>]*? nodeId=\"(\\d+)\"(?: startId=\"(\\d+)\")?(?: enclosingId=\"(\\d+)\")?");
+
+    /** The line of a Pipeline node starts with this text, which is cheap to find, while the note itself is only found in the markup. */
+    private static final String NODE_LINE = "[Pipeline]";
+
+    /** Stands for a node that is in no ansiColor block in the cache, since a name can be null. */
+    private static final String NO_COLOR_MAP = "";
 
     private static final Pattern TIMESTAMP_PREFIX = Pattern.compile("^\\[\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z] ");
 
@@ -83,6 +94,12 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
     private List<AnsiAttributeElement> openTags = Collections.emptyList();
 
     private long lineNo;
+
+    /**
+     * The color map of the nodes of a block, by the id of the block, and of the end of a block, by the id of its start. They are the same
+     * for all nodes of a block, so the flow graph is read once for each block. It is not part of the state sent to the browser.
+     */
+    private transient Map<String, String> nodeColorMapNames;
 
     private ColorConsoleAnnotator(String defaultColorMapName, LineIdentifier lineIdentifier, long startLineNo, @CheckForNull String colorMapName) {
         this.defaultColorMapName = defaultColorMapName;
@@ -101,9 +118,9 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
         if (run instanceof FlowExecutionOwner.Executable) {
             // The Pipeline marks every node it logs, such as the start and the end of a block, with a note. The color map is the one
             // of the ansiColor block that encloses the node, which the flow graph knows, so the log needs no marker of ours.
-            final Matcher node = NEW_NODE.matcher(text.toString(true));
-            if (node.find()) {
-                final String nodeColorMapName = nodeColorMapName(run, node.group(1));
+            final Matcher node = text.getText().contains(NODE_LINE) ? NEW_NODE.matcher(text.toString(true)) : null;
+            if (node != null && node.find()) {
+                final String nodeColorMapName = cachedNodeColorMapName(run, node.group(1), node.group(2), node.group(3));
                 if (!Objects.equals(nodeColorMapName, colorMapName)) {
                     colorMapName = nodeColorMapName;
                     openTags = Collections.emptyList();
@@ -248,6 +265,37 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
     }
 
     @CheckForNull
+    private String cachedNodeColorMapName(Run<?, ?> run, String nodeId, @CheckForNull String startId, @CheckForNull String enclosingId) {
+        // The end of a block is in the block of its start, which is known when the log has the start. Any other node is in its enclosing block.
+        final boolean isStart = nodeId.equals(startId);
+        final String key = enclosingId != null ? "in " + enclosingId : (startId != null && !isStart ? "start " + startId : null);
+        if (nodeColorMapNames == null) {
+            nodeColorMapNames = new HashMap<>();
+        }
+        if (key != null) {
+            final String known = nodeColorMapNames.get(key);
+            if (known != null) {
+                return NO_COLOR_MAP.equals(known) ? null : known;
+            }
+        }
+        final String found = nodeColorMapName(run, nodeId);
+        if (found != null) { // a failed lookup is not remembered, as the node may be there later
+            if (key != null) {
+                nodeColorMapNames.put(key, found);
+            }
+            if (isStart) {
+                nodeColorMapNames.put("start " + nodeId, found);
+            }
+        }
+        return NO_COLOR_MAP.equals(found) ? null : found;
+    }
+
+    /**
+     * Finds the color map of the block that encloses a node, from the flow graph.
+     *
+     * @return the name, {@link #NO_COLOR_MAP} when the node is in no ansiColor block, or null when the node is not found
+     */
+    @CheckForNull
     private static String nodeColorMapName(Run<?, ?> run, String nodeId) {
         if (Jenkins.get().getPlugin("workflow-api") == null || !(run instanceof FlowExecutionOwner.Executable)) {
             return null;
@@ -259,7 +307,11 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
             if (node instanceof BlockEndNode) {
                 node = ((BlockEndNode<?>) node).getStartNode();
             }
-            return node == null ? null : Factory.enclosingColorMapName(node);
+            if (node == null) {
+                return null;
+            }
+            final String colorMapName = Factory.enclosingColorMapName(node);
+            return colorMapName == null ? NO_COLOR_MAP : colorMapName;
         } catch (IOException | RuntimeException e) {
             LOGGER.log(Level.WARNING, "Could not find the color map of node " + nodeId + ".", e);
             return null;

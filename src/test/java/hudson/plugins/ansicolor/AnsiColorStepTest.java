@@ -307,6 +307,37 @@ class AnsiColorStepTest {
         );
     }
 
+    @Test
+    void usesTheColorMapOfEachBlockInTurnAndNoneBetweenThem(JenkinsRule jenkinsRule) throws Exception {
+        final String script = "ansiColor('vga') {\n" +
+            "    echo '\033[32mfirst\033[0m'\n" +
+            "}\n" +
+            "echo '\033[32moutside\033[0m'\n" +
+            "ansiColor('xterm') {\n" +
+            "    echo '\033[32msecond\033[0m'\n" +
+            "    echo '\033[32msecond again\033[0m'\n" +
+            "}\n" +
+            "ansiColor('vga') {\n" +
+            "    echo '\033[32mthird\033[0m'\n" +
+            "}";
+        assertOutputOnRunningPipeline(
+            jenkinsRule,
+            Arrays.asList(
+                "<span style=\"color: #00AA00;\">first</span>",
+                "\033[32moutside",
+                "<span style=\"color: #00CD00;\">second</span>",
+                "<span style=\"color: #00CD00;\">second again</span>",
+                "<span style=\"color: #00AA00;\">third</span>"
+            ),
+            Arrays.asList(
+                "\033[32mfirst",
+                "\033[32msecond",
+                "\033[32mthird"
+            ),
+            script
+        );
+    }
+
     @Issue("JENKINS-66684")
     @Test
     void canGetConstructorParametersForSnippetGenerator(JenkinsRule jenkinsRule) {
