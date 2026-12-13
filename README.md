@@ -129,6 +129,10 @@ printf "\x1b[31mHello\x1b[0m\n"
 
 RSpec formatters detect whether they run in a terminal and suppress colors under Jenkins. Pass `--colour --tty` to `rspec`, or add it to your `.rspec` file.
 
+### Performance
+
+In a Pipeline, the plugin colors the console when it is shown, so it adds no cost to the build. Rendering the console of a finished build takes about as long with the plugin as without it, except for a build with a very large number of `ansiColor` blocks, such as one around every line, where it can take about 10 percent longer. See [Benchmarks](CONTRIBUTING.md#benchmarks) to measure it on your own pipelines.
+
 ## Release Notes
 
 Releases are published continuously, and each one has a version such as `542.v03d235fee02d`. Release notes are generated from pull request titles and labels, and are on the [GitHub releases](https://github.com/jenkinsci/ansicolor-plugin/releases) page. Notes for versions up to 1.0.2 are in the history of `CHANGELOG.md` in Git.
