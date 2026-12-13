@@ -1,4 +1,7 @@
 <?jelly escape-by-default='true'?>
-<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler">
+<j:jelly xmlns:j="jelly:core" xmlns:st="jelly:stapler" xmlns:f="/lib/form">
     <st:include class="hudson.plugins.ansicolor.AnsiColorBuildWrapper" page="config.jelly" />
+    <f:entry title="${%Terminal}" field="terminal">
+        <f:textbox default="xterm" />
+    </f:entry>
 </j:jelly>

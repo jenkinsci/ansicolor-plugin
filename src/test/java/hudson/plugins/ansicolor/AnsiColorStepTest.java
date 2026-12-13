@@ -241,11 +241,12 @@ class AnsiColorStepTest {
             "}";
         final List<String> expectedOutput = Arrays.asList(
             "<span style=\"color: #AA5500;\">Yellow words, white background.</span>",
-            "TERM=" + globalColorMapName
+            "TERM=xterm"
         );
         final List<String> notExpectedOutput = Arrays.asList(
             "\033[33mYellow words, white background.",
-            "TERM=null"
+            "TERM=null",
+            "TERM=" + globalColorMapName
         );
         Jenkins.get().getDescriptorByType(AnsiColorBuildWrapper.DescriptorImpl.class).setGlobalColorMapName(globalColorMapName);
 
@@ -261,6 +262,74 @@ class AnsiColorStepTest {
         for (String notExpected : notExpectedOutput) {
             assertThat(html, not(containsString(notExpected)));
         }
+    }
+
+    @Issue("362")
+    @Test
+    void setsTermToTheTerminalAndNotToTheColorMap(JenkinsRule jenkinsRule) throws Exception {
+        for (String colorMapName : Arrays.asList("vga", "css", "gnome-terminal")) {
+            final WorkflowJob project = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p-" + colorMapName);
+            project.setDefinition(new CpsFlowDefinition("ansiColor('" + colorMapName + "') {\n    echo \"TERM=${env.TERM}.\"\n}", true));
+            final String log = JenkinsRule.getLog(jenkinsRule.assertBuildStatusSuccess(project.scheduleBuild2(0)));
+            assertThat(log, containsString("TERM=xterm."));
+            assertThat(log, not(containsString("TERM=" + colorMapName)));
+        }
+    }
+
+    @Issue("362")
+    @Test
+    void canSetTheTerminal(JenkinsRule jenkinsRule) throws Exception {
+        final WorkflowJob project = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p");
+        project.setDefinition(new CpsFlowDefinition("ansiColor(colorMapName: 'vga', terminal: 'xterm-256color') {\n    echo \"TERM=${env.TERM}.\"\n}", true));
+        final String log = JenkinsRule.getLog(jenkinsRule.assertBuildStatusSuccess(project.scheduleBuild2(0)));
+        assertThat(log, containsString("TERM=xterm-256color."));
+    }
+
+    @Issue("362")
+    @Test
+    void leavesTermAloneWhenTheTerminalIsEmpty(JenkinsRule jenkinsRule) throws Exception {
+        final WorkflowJob project = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p");
+        project.setDefinition(new CpsFlowDefinition(
+            "echo \"before=${env.TERM}.\"\n" +
+            "ansiColor(colorMapName: 'vga', terminal: '') {\n" +
+            "    echo \"inside=${env.TERM}.\"\n" +
+            "}", true));
+        final String log = JenkinsRule.getLog(jenkinsRule.assertBuildStatusSuccess(project.scheduleBuild2(0)));
+        final java.util.regex.Matcher before = java.util.regex.Pattern.compile("before=(.*)\\.").matcher(log);
+        final java.util.regex.Matcher inside = java.util.regex.Pattern.compile("inside=(.*)\\.").matcher(log);
+        assertTrue(before.find() && inside.find(), log);
+        assertEquals(before.group(1), inside.group(1));
+        assertThat(inside.group(1), not(containsString("vga")));
+    }
+
+    @Issue("362")
+    @Test
+    void generatesTheTerminalOnlyWhenItIsNotTheDefault(JenkinsRule jenkinsRule) throws Exception {
+        final org.jenkinsci.plugins.structs.describable.DescribableModel<AnsiColorStep> model =
+            new org.jenkinsci.plugins.structs.describable.DescribableModel<>(AnsiColorStep.class);
+        final AnsiColorStep custom = model.instantiate(java.util.Map.of("colorMapName", "vga", "terminal", "xterm-256color"));
+        assertEquals("xterm-256color", custom.getTerminal());
+        assertEquals("xterm-256color", model.uninstantiate2(custom).toMap().get("terminal"));
+        final AnsiColorStep defaults = model.instantiate(java.util.Map.of("colorMapName", "vga"));
+        assertEquals("xterm", defaults.getTerminal());
+        assertThat(model.uninstantiate2(defaults).toMap().keySet(), not(org.hamcrest.Matchers.hasItem("terminal")));
+        assertEquals("", model.instantiate(java.util.Map.of("colorMapName", "vga", "terminal", "")).getTerminal());
+    }
+
+    @Issue("362")
+    @Test
+    void theInnerBlockSetsItsOwnTerminal(JenkinsRule jenkinsRule) throws Exception {
+        final WorkflowJob project = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p");
+        project.setDefinition(new CpsFlowDefinition(
+            "ansiColor('xterm') {\n" +
+            "    ansiColor(colorMapName: 'vga', terminal: 'dumb') {\n" +
+            "        echo \"inner=${env.TERM}.\"\n" +
+            "    }\n" +
+            "    echo \"outer=${env.TERM}.\"\n" +
+            "}", true));
+        final String log = JenkinsRule.getLog(jenkinsRule.assertBuildStatusSuccess(project.scheduleBuild2(0)));
+        assertThat(log, containsString("inner=dumb."));
+        assertThat(log, containsString("outer=xterm."));
     }
 
     @Issue("218")

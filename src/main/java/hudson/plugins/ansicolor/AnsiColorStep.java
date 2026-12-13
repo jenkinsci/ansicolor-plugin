@@ -7,6 +7,7 @@ import hudson.util.ListBoxModel;
 import jenkins.model.Jenkins;
 import org.jenkinsci.plugins.workflow.steps.*;
 import org.kohsuke.stapler.DataBoundConstructor;
+import org.kohsuke.stapler.DataBoundSetter;
 
 import edu.umd.cs.findbugs.annotations.NonNull;
 import java.util.*;
@@ -16,7 +17,12 @@ import java.util.*;
  */
 public class AnsiColorStep extends Step {
 
+    /** The terminal that programs in the block are told about with the TERM variable, unless it is set to empty. */
+    static final String DEFAULT_TERMINAL = "xterm";
+
     private final String colorMapName;
+
+    private String terminal = DEFAULT_TERMINAL;
 
     /**
      * Create a new {@link AnsiColorStep}.
@@ -31,13 +37,26 @@ public class AnsiColorStep extends Step {
         return colorMapName;
     }
 
+    /**
+     * The value of the TERM variable inside the block. It names a terminal that the programs know, and has nothing to do with the
+     * color map. Empty means that the variable is left as it is.
+     */
+    public String getTerminal() {
+        return terminal;
+    }
+
+    @DataBoundSetter
+    public void setTerminal(String terminal) {
+        this.terminal = terminal == null ? DEFAULT_TERMINAL : terminal.trim();
+    }
+
     private static DescriptorImpl getWrapperDescriptor() {
         return Jenkins.get().getDescriptorByType(DescriptorImpl.class);
     }
 
     @Override
     public StepExecution start(StepContext context) throws Exception {
-        return new ExecutionImpl(context, colorMapName);
+        return new ExecutionImpl(context, terminal);
     }
 
     /**
@@ -47,11 +66,11 @@ public class AnsiColorStep extends Step {
 
         private static final long serialVersionUID = 1L;
 
-        private final String colorMapName;
+        private final String terminal;
 
-        ExecutionImpl(StepContext context, String colorMapName) {
+        ExecutionImpl(StepContext context, String terminal) {
             super(context);
-            this.colorMapName = colorMapName;
+            this.terminal = terminal;
         }
 
         /**
@@ -61,12 +80,13 @@ public class AnsiColorStep extends Step {
         public boolean start() throws Exception {
             StepContext context = getContext();
 
-            EnvironmentExpander currentEnvironment = context.get(EnvironmentExpander.class);
-            EnvironmentExpander terminalEnvironment = EnvironmentExpander.constant(Collections.singletonMap("TERM", colorMapName));
-            context.newBodyInvoker()
-                .withContext(EnvironmentExpander.merge(currentEnvironment, terminalEnvironment))
-                .withCallback(BodyExecutionCallback.wrap(context))
-                .start();
+            final BodyInvoker body = context.newBodyInvoker().withCallback(BodyExecutionCallback.wrap(context));
+            if (terminal != null && !terminal.isEmpty()) {
+                EnvironmentExpander currentEnvironment = context.get(EnvironmentExpander.class);
+                EnvironmentExpander terminalEnvironment = EnvironmentExpander.constant(Collections.singletonMap("TERM", terminal));
+                body.withContext(EnvironmentExpander.merge(currentEnvironment, terminalEnvironment));
+            }
+            body.start();
             return false;
         }
     }
