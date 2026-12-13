@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assumptions.abort;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
+import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.ElementHandle;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
@@ -52,6 +53,13 @@ class ScenarioIT {
     }
 
     /** The jenkins/jenkins image tag: lts-jdk21, jdk21 for the weekly release, or 2.594-jdk21 for a version. */
+    /** Starts the Chromium that Playwright downloads, or the installed browser that -Dbrowser names, such as chrome. */
+    private static BrowserType.LaunchOptions launchOptions() {
+        final String channel = System.getProperty("browser", "");
+        final BrowserType.LaunchOptions options = new BrowserType.LaunchOptions();
+        return channel.isEmpty() ? options : options.setChannel(channel);
+    }
+
     static String imageTag(String jenkins, String java) {
         return "weekly".equals(jenkins) ? "jdk" + java : jenkins + "-jdk" + java;
     }
@@ -139,7 +147,7 @@ class ScenarioIT {
     private static List<String> exercise(Scenario scenario, String base, Path out) throws Exception {
         HttpClient http = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
         build(http, base);
-        try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch()) {
+        try (Playwright playwright = Playwright.create(); Browser browser = playwright.chromium().launch(launchOptions())) {
             BrowserContext context = browser.newContext(new Browser.NewContextOptions().setViewportSize(1000, 700).setDeviceScaleFactor(2));
             Page page = context.newPage();
             String console = base + "/job/colors/1/consoleFull";

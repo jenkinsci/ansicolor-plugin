@@ -35,8 +35,6 @@ jobs:
         run: mvn --batch-mode package -DskipTests -Dspotbugs.skip=true
       - name: Check Scenarios
         run: mvn --batch-mode --file integration/pom.xml verify -DskipITs
-      - name: Cache Browser Installer
-        run: mvn --batch-mode --quiet --file integration/pom.xml org.codehaus.mojo:exec-maven-plugin:3.8.0:java -Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="--version"
       - name: Upload Plugin
         uses: actions/upload-artifact@v7
         with:
@@ -51,7 +49,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      max-parallel: 6
+      max-parallel: 12
       matrix:
         entry:
           - { scenario: step, jenkins: lts, java: 21 }
@@ -94,14 +92,10 @@ jobs:
             pom.xml
             integration/pom.xml
             .github/workflows/integration.yml
-      - name: Install Browser
-        run: |
-          for attempt in 1 2 3 4; do
-            mvn --batch-mode --quiet --file integration/pom.xml test-compile org.codehaus.mojo:exec-maven-plugin:3.8.0:java -Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps chromium" && break
-            sleep $((attempt * 30))
-          done
       - name: Run Scenario
-        run: mvn --batch-mode --file integration/pom.xml verify -Dhpi=$GITHUB_WORKSPACE/ansicolor.hpi -Dscenario=${{ matrix.entry.scenario }} -Djenkins=${{ matrix.entry.jenkins }} -Djava=${{ matrix.entry.java }}
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: mvn --batch-mode --file integration/pom.xml verify -Dbrowser=chrome -Dhpi=$GITHUB_WORKSPACE/ansicolor.hpi -Dscenario=${{ matrix.entry.scenario }} -Djenkins=${{ matrix.entry.jenkins }} -Djava=${{ matrix.entry.java }}
       - name: Upload Results
         if: always()
         uses: actions/upload-artifact@v7
