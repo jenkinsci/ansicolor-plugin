@@ -19,9 +19,11 @@ class WorkflowTest {
     @Test
     void workflowListsEveryScenarioAndNoOtherOne() throws IOException {
         Set<String> listed = new TreeSet<>();
-        Matcher matcher = Pattern.compile("scenario:\\s*([\\w-]+)").matcher(Files.readString(WORKFLOW));
+        Matcher matcher = Pattern.compile("scenarios:\\s*'([^']+)'").matcher(Files.readString(WORKFLOW));
         while (matcher.find()) {
-            listed.add(matcher.group(1));
+            for (String name : matcher.group(1).split(",")) {
+                listed.add(name.trim());
+            }
         }
         Set<String> scenarios = new TreeSet<>();
         Scenarios.ALL.forEach(s -> scenarios.add(s.name()));

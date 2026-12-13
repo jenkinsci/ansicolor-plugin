@@ -43,7 +43,7 @@ jobs:
           if-no-files-found: error
 
   scenarios:
-    name: ${{ matrix.entry.scenario }} on ${{ matrix.entry.jenkins }} with Java ${{ matrix.entry.java }}
+    name: ${{ matrix.entry.name }} on ${{ matrix.entry.jenkins }} with Java ${{ matrix.entry.java }}
     needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -52,29 +52,18 @@ jobs:
       max-parallel: 12
       matrix:
         entry:
-          - { scenario: step, jenkins: lts, java: 21 }
-          - { scenario: options, jenkins: lts, java: 21 }
-          - { scenario: wrap-block, jenkins: lts, java: 21 }
-          - { scenario: freestyle, jenkins: lts, java: 21 }
-          - { scenario: timestamper-installed-not-used, jenkins: lts, java: 21 }
-          - { scenario: timestamper-all-pipelines, jenkins: lts, java: 21 }
-          - { scenario: timestamps-block, jenkins: lts, java: 21 }
-          - { scenario: timestamper-default-colors, jenkins: lts, java: 21 }
-          - { scenario: timestamper-default-colors-declarative, jenkins: lts, java: 21 }
-          - { scenario: timestamps-block-default-colors, jenkins: lts, java: 21 }
-          - { scenario: line-numbers, jenkins: lts, java: 21 }
-          - { scenario: logstash-installed, jenkins: lts, java: 21 }
-          - { scenario: pipeline-maven-installed, jenkins: lts, java: 21 }
-          - { scenario: kubernetes-installed, jenkins: lts, java: 21 }
-          - { scenario: live-console, jenkins: lts, java: 21 }
-          - { scenario: sh-step, jenkins: lts, java: 21 }
-          - { scenario: parallel-branches, jenkins: lts, java: 21 }
-          - { scenario: global-default-color-map, jenkins: lts, java: 21 }
-          - { scenario: failed-build, jenkins: lts, java: 21 }
-          - { scenario: step, jenkins: lts, java: 25 }
-          - { scenario: step, jenkins: weekly, java: 21 }
-          - { scenario: timestamper-all-pipelines, jenkins: weekly, java: 21 }
-          - { scenario: line-numbers, jenkins: weekly, java: 21 }
+          - { name: core-1, scenarios: 'step,options,wrap-block,freestyle,sh-step', jenkins: lts, java: 21 }
+          - { name: core-2, scenarios: 'parallel-branches,global-default-color-map,failed-build,live-console', jenkins: lts, java: 21 }
+          - { name: timestamper-1, scenarios: 'timestamper-installed-not-used,timestamper-all-pipelines,timestamps-block', jenkins: lts, java: 21 }
+          - { name: timestamper-2, scenarios: 'timestamper-default-colors,timestamper-default-colors-declarative,timestamps-block-default-colors', jenkins: lts, java: 21 }
+          - { name: line-numbers, scenarios: 'line-numbers', jenkins: lts, java: 21 }
+          - { name: logstash-installed, scenarios: 'logstash-installed', jenkins: lts, java: 21 }
+          - { name: pipeline-maven-installed, scenarios: 'pipeline-maven-installed', jenkins: lts, java: 21 }
+          - { name: kubernetes-installed, scenarios: 'kubernetes-installed', jenkins: lts, java: 21 }
+          - { name: step, scenarios: 'step', jenkins: lts, java: 25 }
+          - { name: step, scenarios: 'step', jenkins: weekly, java: 21 }
+          - { name: timestamper-all-pipelines, scenarios: 'timestamper-all-pipelines', jenkins: weekly, java: 21 }
+          - { name: line-numbers, scenarios: 'line-numbers', jenkins: weekly, java: 21 }
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -95,11 +84,11 @@ jobs:
       - name: Run Scenario
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-        run: mvn --batch-mode --file integration/pom.xml verify -Dbrowser=chrome -Dhpi=$GITHUB_WORKSPACE/ansicolor.hpi -Dscenario=${{ matrix.entry.scenario }} -Djenkins=${{ matrix.entry.jenkins }} -Djava=${{ matrix.entry.java }}
+        run: mvn --batch-mode --file integration/pom.xml verify -Dbrowser=chrome -Dhpi=$GITHUB_WORKSPACE/ansicolor.hpi -Dscenario=${{ matrix.entry.scenarios }} -Djenkins=${{ matrix.entry.jenkins }} -Djava=${{ matrix.entry.java }}
       - name: Upload Results
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: results-${{ matrix.entry.scenario }}-${{ matrix.entry.jenkins }}-java-${{ matrix.entry.java }}
+          name: results-${{ matrix.entry.name }}-${{ matrix.entry.jenkins }}-java-${{ matrix.entry.java }}
           path: integration/target/results
           if-no-files-found: ignore

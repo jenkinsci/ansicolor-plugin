@@ -19,19 +19,22 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.awaitility.Awaitility;
-import org.testcontainers.containers.ContainerFetchException;
 import org.testcontainers.containers.ContainerLaunchException;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.ImageFromDockerfile;
+import org.testcontainers.images.builder.Transferable;
 
 /**
  * Runs scenarios against a real Jenkins in a container and checks what a browser shows in the console.
@@ -49,10 +52,9 @@ class ScenarioIT {
 
     static Stream<Scenario> scenarios() {
         String wanted = System.getProperty("scenario", "all");
-        return "all".equals(wanted) ? Scenarios.ALL.stream() : Stream.of(Scenarios.named(wanted));
+        return "all".equals(wanted) ? Scenarios.ALL.stream() : Arrays.stream(wanted.split(",")).map(String::trim).map(Scenarios::named);
     }
 
-    /** The jenkins/jenkins image tag: lts-jdk21, jdk21 for the weekly release, or 2.594-jdk21 for a version. */
     /** Starts the Chromium that Playwright downloads, or the installed browser that -Dbrowser names, such as chrome. */
     private static BrowserType.LaunchOptions launchOptions() {
         final String channel = System.getProperty("browser", "");
@@ -60,6 +62,7 @@ class ScenarioIT {
         return channel.isEmpty() ? options : options.setChannel(channel);
     }
 
+    /** The jenkins/jenkins image tag: lts-jdk21, jdk21 for the weekly release, or 2.594-jdk21 for a version. */
     static String imageTag(String jenkins, String java) {
         return "weekly".equals(jenkins) ? "jdk" + java : jenkins + "-jdk" + java;
     }
@@ -99,13 +102,14 @@ class ScenarioIT {
     /** Starts the container, and tries again when the image does not build or the container does not start, since the plugin downloads fail now and then. */
     private static GenericContainer<?> startJenkins(Scenario scenario) throws InterruptedException {
         for (int attempt = 1; ; attempt++) {
-            GenericContainer<?> jenkins = new GenericContainer<>(image(scenario))
+            GenericContainer<?> jenkins = new GenericContainer<>(imageName(scenario.plugins()))
+                    .withCopyToContainer(Transferable.of(jobGroovy(scenario)), "/usr/share/jenkins/ref/init.groovy.d/job.groovy")
                     .withExposedPorts(8080)
                     .waitingFor(Wait.forHttp("/login").forStatusCode(200).withStartupTimeout(Duration.ofMinutes(5)));
             try {
                 jenkins.start();
                 return jenkins;
-            } catch (ContainerFetchException | ContainerLaunchException e) {
+            } catch (RuntimeException e) {
                 jenkins.close();
                 if (attempt == 3) {
                     throw e;
@@ -115,15 +119,27 @@ class ScenarioIT {
         }
     }
 
-    private static ImageFromDockerfile image(Scenario scenario) {
+    /** The images that were built, by the plugins that they have, so that the scenarios with the same plugins share one image. */
+    private static final Map<List<String>, String> IMAGES = new HashMap<>();
+
+    /** Builds the image for a set of plugins once, however many scenarios of this run need it. A failed build is not remembered. */
+    private static synchronized String imageName(List<String> plugins) {
+        String name = IMAGES.get(plugins);
+        if (name == null) {
+            name = image(plugins).get();
+            IMAGES.put(plugins, name);
+        }
+        return name;
+    }
+
+    /** Jenkins with the plugin and the plugins that a scenario needs. The job of the scenario is added when the container starts. */
+    private static ImageFromDockerfile image(List<String> plugins) {
         String dockerfile = "FROM jenkins/jenkins:" + imageTag(JENKINS, JAVA) + "\n"
                 + "ENV JAVA_OPTS=\"-Djenkins.install.runSetupWizard=false\"\n"
-                + "RUN jenkins-plugin-cli --plugins workflow-aggregator " + String.join(" ", scenario.plugins()) + "\n"
-                + "COPY ansicolor.hpi /usr/share/jenkins/ref/plugins/ansicolor.jpi\n"
-                + "COPY job.groovy /usr/share/jenkins/ref/init.groovy.d/job.groovy\n";
+                + "RUN jenkins-plugin-cli --plugins workflow-aggregator " + String.join(" ", plugins) + "\n"
+                + "COPY ansicolor.hpi /usr/share/jenkins/ref/plugins/ansicolor.jpi\n";
         return new ImageFromDockerfile()
                 .withFileFromPath("ansicolor.hpi", HPI)
-                .withFileFromString("job.groovy", jobGroovy(scenario))
                 .withFileFromString("Dockerfile", dockerfile);
     }
 
