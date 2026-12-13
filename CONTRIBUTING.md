@@ -87,6 +87,18 @@ mvn --file integration/pom.xml verify -Dhpi=$PWD/target/ansicolor.hpi
 - Add a scenario to [`Scenarios.java`](integration/src/test/java/hudson/plugins/ansicolor/integration/Scenarios.java) with the plugins, the job and the checks, and add an entry for it to `.github/workflows/integration.yml`; a test checks that the two lists match. Mark a scenario with `xfail` and the reason when it covers a known problem that is fixed elsewhere; it is skipped with that reason until it passes.
 - Every fix for something that only shows in a real Jenkins needs a scenario that fails without it.
 
+## Benchmarks
+
+`ConsoleRenderBenchmarkTest` measures how long it takes to render the console of a finished Pipeline build, for five shapes of pipeline: no `ansiColor`, one block around all lines, one block per line, ten nested blocks, and twenty parallel branches. It starts a Jenkins in a separate process, builds the pipelines, restarts Jenkins and renders each console several times. The first rendering is cold, because the flow nodes are read from disk, and the others are warm. It is skipped unless you ask for it.
+
+```sh
+mvn test -Dtest=ConsoleRenderBenchmarkTest -Dbenchmark=true -Dbenchmark.steps=1000 -Dbenchmark.runs=5
+```
+
+- The results go to the standard output and are appended to `target/benchmark.txt`, with the number of lines and the minimum, median and maximum milliseconds per rendering.
+- To compare two revisions, copy the test class into a checkout of the other revision and run both on the same machine, one after the other. Compare the warm medians; a difference of a few milliseconds is noise.
+- Run it for every change to what the annotator does for each line, and put the numbers in the pull request description.
+
 ## Screenshots
 
 A change to what the console shows needs before and after screenshots in the pull request description, taken of the same job. Take the before screenshot from a container with a plugin built from `master`, and the after screenshot from one built from your branch, as described above. The scenarios of the integration tests already save screenshots; for anything else a browser automation tool such as Playwright works: open `/job/<name>/1/consoleFull`, wait for the output, and clip the screenshot to the console, with the same viewport for both.

@@ -29,6 +29,8 @@ Run `mvn verify` with a current JDK before every commit; set `JAVA_HOME` if the 
 
 Add or extend a scenario in `integration/src/test/java/hudson/plugins/ansicolor/integration/Scenarios.java` for every fix that depends on another plugin or on how a browser shows the console, and run it with `mvn --file integration/pom.xml verify -Dscenario=<name>` as [CONTRIBUTING](CONTRIBUTING.md#integration-tests) describes; keep its entry in `.github/workflows/integration.yml`.
 
+Run `ConsoleRenderBenchmarkTest` as [CONTRIBUTING](CONTRIBUTING.md#benchmarks) describes for a change to the work that the annotator does for each line, and report the numbers before and after in the pull request.
+
 Console changes must be checked in a running Jenkins, as [CONTRIBUTING](CONTRIBUTING.md#running-jenkins-in-a-container) describes: build the `hpi`, start a container with the plugins the change interacts with, and look at both `console` and `consoleFull`. Do not leave containers running when you finish; remove them with `docker rm --force`.
 
 ## Screenshots
