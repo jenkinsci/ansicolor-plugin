@@ -108,4 +108,25 @@ public class AnsiColorStep extends Step {
             return Collections.singleton(Run.class);
         }
     }
+
+    /**
+     * The body callback of releases up to 551, which pipelines in progress during an upgrade still hold in
+     * {@code program.dat}. It completes the step when they resume.
+     *
+     * @deprecated Kept so that builds started by an earlier release can resume. New builds do not use it.
+     */
+    @Deprecated
+    private static class AnsiColorExecution extends BodyExecutionCallback {
+        private static final long serialVersionUID = -1744915594946466534L;
+
+        @Override
+        public void onSuccess(StepContext context, Object result) {
+            context.onSuccess(result);
+        }
+
+        @Override
+        public void onFailure(StepContext context, Throwable t) {
+            context.onFailure(t);
+        }
+    }
 }

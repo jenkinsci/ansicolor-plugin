@@ -18,6 +18,7 @@ A Jenkins plugin that turns ANSI escape sequences in the console output into HTM
 - Our annotator must run after the annotators of other plugins, so its factory has a negative ordinal; a test checks it. Do not raise it.
 - An escape sequence at the end of a line is hidden in an HTML comment. Do not let another annotator's closing tag end up inside that comment.
 - Annotator state is serialized between polls of the live console, so annotators are serializable and must not keep non-serializable fields.
+- Pipelines in progress keep step executions and body callbacks in `program.dat`, build logs keep console notes, and build records keep actions. Never remove, rename or change the serialVersionUID of a class that a release has persisted: keep it, deprecated, so that builds resume after an upgrade. `PersistedFormsTest` checks the classes listed in `persisted-forms.txt`, and `UpgradeCompatibilityTest` resumes builds started by earlier releases.
 - Messages are full sentences ending with a period.
 - Release versions are continuous (`<number>.v<hash>`); do not bump a version or add a changelog.
 

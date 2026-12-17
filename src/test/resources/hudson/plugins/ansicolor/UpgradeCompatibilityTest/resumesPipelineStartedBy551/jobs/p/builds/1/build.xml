@@ -1,0 +1,68 @@
+<?xml version='1.1' encoding='UTF-8'?>
+<flow-build plugin="workflow-job@1571.vb_423c255d6d9">
+  <actions>
+    <hudson.plugins.ansicolor.action.ColorizedAction>
+      <id>62e28b21-a86c-4ab3-ac29-924ef1f6b80e</id>
+      <colorMapName>xterm</colorMapName>
+      <command>START</command>
+    </hudson.plugins.ansicolor.action.ColorizedAction>
+    <hudson.plugins.ansicolor.action.ColorizedAction>
+      <id>c829c3f6-9e18-44a1-ad73-917f862ce042</id>
+      <colorMapName>xterm</colorMapName>
+      <command>CURRENT</command>
+    </hudson.plugins.ansicolor.action.ColorizedAction>
+  </actions>
+  <queueId>1</queueId>
+  <timestamp>1797522984227</timestamp>
+  <startTime>1797522984243</startTime>
+  <duration>0</duration>
+  <charset>UTF-8</charset>
+  <keepLog>false</keepLog>
+  <execution class="org.jenkinsci.plugins.workflow.cps.CpsFlowExecution">
+    <result>SUCCESS</result>
+    <script>ansiColor(&apos;xterm&apos;) {
+  echo &apos;before \u001B[31mred\u001B[0m&apos;
+  sleep 30
+  echo &apos;after \u001B[32mgreen\u001B[0m&apos;
+}
+</script>
+    <loadedScripts class="linked-hash-map"/>
+    <persistedClean>true</persistedClean>
+    <durabilityHint>MAX_SURVIVABILITY</durabilityHint>
+    <timings class="map">
+      <entry>
+        <string>flowNode</string>
+        <long>135702583</long>
+      </entry>
+      <entry>
+        <string>classLoad</string>
+        <long>57402249</long>
+      </entry>
+      <entry>
+        <string>runQueue</string>
+        <long>259881292</long>
+      </entry>
+      <entry>
+        <string>run</string>
+        <long>218315250</long>
+      </entry>
+      <entry>
+        <string>parse</string>
+        <long>137738541</long>
+      </entry>
+      <entry>
+        <string>saveProgram</string>
+        <long>43727166</long>
+      </entry>
+    </timings>
+    <internalCalls class="sorted-set"/>
+    <sandbox>true</sandbox>
+    <iota>6</iota>
+    <head>1:6</head>
+    <start>2</start>
+    <done>false</done>
+    <resumeBlocked>false</resumeBlocked>
+  </execution>
+  <completed>false</completed>
+  <checkouts class="hudson.util.PersistedList"/>
+</flow-build>

@@ -10,6 +10,8 @@ import hudson.console.ConsoleNote;
  */
 @Deprecated
 public class SimpleHtmlNote extends ConsoleNote<Object> {
+    private static final long serialVersionUID = 4420493052445478119L;
+
     private String tagHtml;
 
     public SimpleHtmlNote(String tagHtml) {

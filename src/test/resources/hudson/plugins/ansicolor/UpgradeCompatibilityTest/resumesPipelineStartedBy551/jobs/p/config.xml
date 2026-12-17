@@ -1,0 +1,16 @@
+<?xml version='1.1' encoding='UTF-8'?>
+<flow-definition plugin="workflow-job@1571.vb_423c255d6d9">
+  <keepDependencies>false</keepDependencies>
+  <properties/>
+  <definition class="org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition" plugin="workflow-cps@4254.v0c8e228524ea_">
+    <script>ansiColor(&apos;xterm&apos;) {
+  echo &apos;before \u001B[31mred\u001B[0m&apos;
+  sleep 30
+  echo &apos;after \u001B[32mgreen\u001B[0m&apos;
+}
+</script>
+    <sandbox>true</sandbox>
+  </definition>
+  <triggers/>
+  <disabled>false</disabled>
+</flow-definition>
