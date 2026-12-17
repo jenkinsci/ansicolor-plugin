@@ -1,0 +1,20 @@
+# Classes that a release of the plugin may have persisted, with their serialVersionUID, or xstream for classes stored in XML by name.
+# Never remove a line or change a value: PersistedFormsTest describes how to keep a class readable.
+hudson.plugins.ansicolor.AnsiAttributeElement 1
+hudson.plugins.ansicolor.AnsiAttributeElement$AnsiAttrType 0
+hudson.plugins.ansicolor.AnsiColorBuildWrapper 1
+hudson.plugins.ansicolor.AnsiColorBuildWrapper$DescriptorImpl xstream
+hudson.plugins.ansicolor.AnsiColorConsoleLogFilter 1
+hudson.plugins.ansicolor.AnsiColorMap 2950700158497010341
+hudson.plugins.ansicolor.AnsiColorMap$Color 0
+hudson.plugins.ansicolor.AnsiColorStep xstream
+hudson.plugins.ansicolor.AnsiColorStep$AnsiColorExecution -1744915594946466534
+hudson.plugins.ansicolor.AnsiColorStep$ExecutionImpl 1
+hudson.plugins.ansicolor.AnsiColorStep$StepDescriptorImpl xstream
+hudson.plugins.ansicolor.AnsiHtmlOutputStream$State 0
+hudson.plugins.ansicolor.ColorConsoleAnnotator 1
+hudson.plugins.ansicolor.SimpleHtmlNote 4420493052445478119
+hudson.plugins.ansicolor.action.ActionNote -5021312518855482745
+hudson.plugins.ansicolor.action.ColorizedAction xstream
+hudson.plugins.ansicolor.action.ColorizedAction$Command 0
+hudson.plugins.ansicolor.action.LineIdentifier 1

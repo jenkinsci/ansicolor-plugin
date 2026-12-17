@@ -9,6 +9,8 @@ import hudson.model.Run;
  * Marker note accompanying a ColorizedAction showing where an action needs to take place
  */
 public class ActionNote extends ConsoleNote<Run<?, ?>> {
+    private static final long serialVersionUID = -5021312518855482745L;
+
     static final String TAG_ACTION_BEGIN = "<div style=\"display:none\" data-ansicolor-action=";
     private static final String TAG_ACTION_ID_TEMPLATE = "\"%s\"";
     static final String TAG_ACTION_END = "></div>";
