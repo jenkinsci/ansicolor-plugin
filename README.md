@@ -57,12 +57,17 @@ ansiColor('vga') {
 }
 ```
 
-The `TERM` environment variable is set to the color map name inside the block.
+The `TERM` environment variable is set to `xterm` inside the block, whatever the color map, so that programs find a terminal they know. Use `terminal` to set another one, or an empty string to leave `TERM` as it is.
 
 ```groovy
-ansiColor('xterm') {
+ansiColor('vga') {
   echo "TERM=${env.TERM}"
   // prints out TERM=xterm
+}
+
+ansiColor(colorMapName: 'vga', terminal: 'xterm-256color') {
+  echo "TERM=${env.TERM}"
+  // prints out TERM=xterm-256color
 }
 ```
 
