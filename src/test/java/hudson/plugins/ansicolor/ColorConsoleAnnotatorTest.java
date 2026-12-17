@@ -44,4 +44,27 @@ class ColorConsoleAnnotatorTest {
             "Color attribute was applied in following HTML log output even though the color map was not globally enabled:\n" + html
         );
     }
+
+    @Test
+    void testInverseEndsOnLaterLine(JenkinsRule jenkinsRule) throws Exception {
+        String html = render(jenkinsRule, "\\u001B[7minverse\\nstill inverse\\u001B[27mnormal");
+        assertTrue(html.contains("still inverse</span>normal"), html);
+    }
+
+    @Test
+    void testInverseKeepsColorsOfEarlierLine(JenkinsRule jenkinsRule) throws Exception {
+        String html = render(jenkinsRule, "\\u001B[31mred\\n\\u001B[7minverse\\u001B[27mred again\\u001B[0m");
+        assertTrue(html.contains("background-color: #CD0000; color: var(--background);\">inverse</span>"), html);
+        assertTrue(html.contains("<span style=\"color: #CD0000;\">red again</span>"), html);
+    }
+
+    private static String render(JenkinsRule jenkinsRule, String text) throws Exception {
+        Jenkins.get().getDescriptorByType(AnsiColorBuildWrapper.DescriptorImpl.class).setGlobalColorMapName("xterm");
+        WorkflowJob p = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p");
+        p.setDefinition(new CpsFlowDefinition("echo '" + text + "'", true));
+        jenkinsRule.assertBuildStatusSuccess(p.scheduleBuild2(0));
+        StringWriter writer = new StringWriter();
+        p.getLastBuild().getLogText().writeHtmlTo(0L, writer);
+        return writer.toString().replaceAll("<!--.+?-->", "");
+    }
 }

@@ -28,6 +28,7 @@ import static hudson.plugins.ansicolor.AnsiAttributeElement.AnsiAttrType;
 import hudson.console.ConsoleNote;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -117,6 +118,25 @@ public class AnsiHtmlOutputStream extends AnsiOutputStream {
 
     private void stopConcealing() {
         this.out = logOutput;
+    }
+
+    /**
+     * The colors that the open tags do not tell: while negative / inverse mode is active, the tags have the swapped colors.
+     */
+    /*package*/ record ColorState(String foreground, String background, boolean swapped) implements Serializable {
+    }
+
+    /*package*/ ColorState getColorState() {
+        return new ColorState(currentForegroundColor, currentBackgroundColor, swapColors);
+    }
+
+    /**
+     * Continues with the colors of another stream, whose open tags were passed to the constructor.
+     */
+    /*package*/ void setColorState(@NonNull ColorState colorState) {
+        currentForegroundColor = colorState.foreground();
+        currentBackgroundColor = colorState.background();
+        swapColors = colorState.swapped();
     }
 
     /**

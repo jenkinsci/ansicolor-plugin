@@ -93,6 +93,10 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
     @NonNull
     private List<AnsiAttributeElement> openTags = Collections.emptyList();
 
+    /** The colors at the end of the previous line, or null for the initial ones. It goes with {@link #openTags}. */
+    @CheckForNull
+    private AnsiHtmlOutputStream.ColorState colorState;
+
     private long lineNo;
 
     /**
@@ -124,6 +128,7 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
                 if (!Objects.equals(nodeColorMapName, colorMapName)) {
                     colorMapName = nodeColorMapName;
                     openTags = Collections.emptyList();
+                    colorState = null;
                 }
                 return this;
             }
@@ -215,6 +220,9 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
                 CountingOutputStream incoming = new CountingOutputStream(ansiOs)
             ) {
                 emitter.incoming = incoming;
+                if (colorState != null) {
+                    ansiOs.setColorState(colorState);
+                }
                 /*
                  * We only use AnsiHtmlOutputStream for its calls to Emitter.emitHtml when it encounters ANSI escape
                  * sequences; the output of the stream will be discarded. To know where to insert HTML in the MarkupText,
@@ -235,6 +243,7 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
                     incoming.write(c);
                 }
                 nextOpenTags = ansiOs.getOpenTags();
+                colorState = ansiOs.getColorState();
                 if (colorMap.getDefaultBackground() != null || colorMap.getDefaultForeground() != null) {
                     // The default color scheme will be opened automatically at the beginning of the stream on the next
                     // line, so we don't want to duplicate it.
