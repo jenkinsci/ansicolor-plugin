@@ -11,6 +11,7 @@ hudson.plugins.ansicolor.AnsiColorStep xstream
 hudson.plugins.ansicolor.AnsiColorStep$AnsiColorExecution -1744915594946466534
 hudson.plugins.ansicolor.AnsiColorStep$ExecutionImpl 1
 hudson.plugins.ansicolor.AnsiColorStep$StepDescriptorImpl xstream
+hudson.plugins.ansicolor.AnsiHtmlOutputStream$ColorState 0
 hudson.plugins.ansicolor.AnsiHtmlOutputStream$State 0
 hudson.plugins.ansicolor.ColorConsoleAnnotator 1
 hudson.plugins.ansicolor.SimpleHtmlNote 4420493052445478119
