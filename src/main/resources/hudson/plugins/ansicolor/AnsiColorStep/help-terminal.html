@@ -1,13 +1,7 @@
 <div>
-    The value of the <code>TERM</code> environment variable inside the block, <code>xterm</code> by default, leave it empty to keep the
-    <code>TERM</code> variable as it is.<br>
-    It is a reference to terminfo (a database of capabilities, usually stored in <code>/usr/share/terminfo</code>). Jenkins job terminal
-    is "dumb", supporting only linear character feed. AnsiColor handles color escape sequences. The choice here is always a tradeoff, since
-    there is no stock terminfo matching this set of capabilities, and level of terminfo support in applications varies widely. The closest match
-    would be <code>dumb-emacs-ansi</code> (8 colors, styling, basic feed control), but there is no guarantee that a specific application would
-    work correctly. Good choices are:<br>
-    <code>xterm</code> (8 colors) or <code>xterm-256color</code> both widely supported, but advertise lots advanced sequences that would result
-    in garbage output if an application ever decieds to use them. Usually applications also check for interactive tty, so risk of garbage is low,
-    but lots of applications also disable color output when not on interactive tty.<br>
-    <code>dumb</code> + forcing color output on application side.<br>
+    The value of the <code>TERM</code> environment variable inside the block (unrelated to colormap): set empty value to keep it unchanged.
+    <code>xterm</code> is AnsiColor's default.<br>
+    It advertises terminal support for escape sequences, including 8 ANSI colors. Other viable alternatives: <code>xterm-256color</code>,
+    or <code>dumb</code> + forcing color output on application's side (i.e. <code>--color=always</code> in GNU Coreutils). Choose the latter
+    if application prints other escape sequences resulting in garbage output.<br>
 </div>
