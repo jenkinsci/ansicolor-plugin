@@ -241,7 +241,7 @@ class AnsiColorStepTest {
             "}";
         final List<String> expectedOutput = Arrays.asList(
             "<span style=\"color: #AA5500;\">Yellow words, white background.</span>",
-            "TERM=" + globalColorMapName
+            "TERM=xterm"
         );
         final List<String> notExpectedOutput = Arrays.asList(
             "\033[33mYellow words, white background.",
@@ -261,6 +261,30 @@ class AnsiColorStepTest {
         for (String notExpected : notExpectedOutput) {
             assertThat(html, not(containsString(notExpected)));
         }
+    }
+
+    @Issue("362")
+    @Test
+    void setsTermToXtermWhateverTheColorMap(JenkinsRule jenkinsRule) throws Exception {
+        final WorkflowJob project = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p");
+        project.setDefinition(new CpsFlowDefinition(
+            "ansiColor('vga') { echo \"vga TERM=${env.TERM}\" }\n" +
+            "ansiColor('css') { echo \"css TERM=${env.TERM}\" }\n" +
+            "ansiColor('gnome-terminal') { echo \"gnome-terminal TERM=${env.TERM}\" }", true));
+        final WorkflowRun run = jenkinsRule.assertBuildStatusSuccess(project.scheduleBuild2(0));
+        jenkinsRule.assertLogContains("vga TERM=xterm", run);
+        jenkinsRule.assertLogContains("css TERM=xterm", run);
+        jenkinsRule.assertLogContains("gnome-terminal TERM=xterm", run);
+    }
+
+    @Issue("362")
+    @Test
+    void canOverrideTermInsideTheBlock(JenkinsRule jenkinsRule) throws Exception {
+        final WorkflowJob project = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p");
+        project.setDefinition(new CpsFlowDefinition(
+            "ansiColor('xterm') { withEnv(['TERM=dumb']) { echo \"TERM=${env.TERM}\" } }", true));
+        final WorkflowRun run = jenkinsRule.assertBuildStatusSuccess(project.scheduleBuild2(0));
+        jenkinsRule.assertLogContains("TERM=dumb", run);
     }
 
     @Issue("218")
