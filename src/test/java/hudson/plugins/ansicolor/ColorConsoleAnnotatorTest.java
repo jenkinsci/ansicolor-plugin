@@ -58,6 +58,24 @@ class ColorConsoleAnnotatorTest {
         assertTrue(html.contains("<span style=\"color: #CD0000;\">red again</span>"), html);
     }
 
+    @Test
+    void testConcealedTextEndsOnSameLine(JenkinsRule jenkinsRule) throws Exception {
+        String html = render(jenkinsRule, "shown\\u001B[8mhidden\\u001B[28m, shown again");
+        assertTrue(html.contains("shown, shown again\n"), html);
+    }
+
+    @Test
+    void testConcealedTextEndsOnLaterLine(JenkinsRule jenkinsRule) throws Exception {
+        String html = render(jenkinsRule, "shown\\u001B[8mhidden\\nhidden\\n-\\nhidden\\u001B[28mshown again");
+        assertTrue(html.contains("shown\n\n\nshown again\n"), html);
+    }
+
+    @Test
+    void testConcealedTextWithColorEndsOnLaterLine(JenkinsRule jenkinsRule) throws Exception {
+        String html = render(jenkinsRule, "\\u001B[31mred\\u001B[8mhidden\\nhidden\\u001B[28mred again\\u001B[0m");
+        assertTrue(html.contains("<span style=\"color: #CD0000;\">red\n</span><span style=\"color: #CD0000;\">red again</span>\n"), html);
+    }
+
     private static String render(JenkinsRule jenkinsRule, String text) throws Exception {
         Jenkins.get().getDescriptorByType(AnsiColorBuildWrapper.DescriptorImpl.class).setGlobalColorMapName("xterm");
         WorkflowJob p = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p");
@@ -65,6 +83,6 @@ class ColorConsoleAnnotatorTest {
         jenkinsRule.assertBuildStatusSuccess(p.scheduleBuild2(0));
         StringWriter writer = new StringWriter();
         p.getLastBuild().getLogText().writeHtmlTo(0L, writer);
-        return writer.toString().replaceAll("<!--.+?-->", "");
+        return writer.toString().replaceAll("<!--.+?-->", "").replace("\r\n", "\n");
     }
 }
