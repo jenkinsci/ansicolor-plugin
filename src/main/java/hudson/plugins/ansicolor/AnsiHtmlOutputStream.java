@@ -61,6 +61,7 @@ public class AnsiHtmlOutputStream extends AnsiOutputStream {
     private String currentForegroundColor = null;
     private String currentBackgroundColor = null;
     private boolean swapColors = false;  // true if negative / inverse mode is active (esc[7m)
+    private boolean concealed = false;  // true if text is hidden (esc[8m)
 
     // A Deque might be a better choice, but we are constrained by the Java 5 API.
     private final ArrayList<AnsiAttributeElement> openTags;
@@ -108,35 +109,51 @@ public class AnsiHtmlOutputStream extends AnsiOutputStream {
     }
 
     /* Concealing has to happen *after* ANSI interpretation.
-     * Instead of adding yet another filter, we switch the target stream to a null stream while concealing.
+     * Instead of adding yet another filter, we switch the target stream to one that only keeps line breaks while concealing.
      *
      * Both the start- and stop-Method are idempotent and may be called regardless of current concealing state.
      */
     private void startConcealing() {
-        this.out = OutputStream.nullOutputStream();
+        concealed = true;
+        this.out = new OutputStream() {
+            @Override
+            public void write(int b) throws IOException {
+                if (b == '\n') {
+                    logOutput.write(b);
+                }
+            }
+        };
     }
 
     private void stopConcealing() {
+        concealed = false;
         this.out = logOutput;
     }
 
     /**
-     * The colors that the open tags do not tell: while negative / inverse mode is active, the tags have the swapped colors.
+     * What the open tags do not tell: while negative / inverse mode is active, they have the swapped colors, and concealed text has no tag.
      */
-    /*package*/ record ColorState(String foreground, String background, boolean swapped) implements Serializable {
+    /*package*/ record ColorState(String foreground, String background, boolean swapped, boolean concealed) implements Serializable {
     }
 
     /*package*/ ColorState getColorState() {
-        return new ColorState(currentForegroundColor, currentBackgroundColor, swapColors);
+        return new ColorState(currentForegroundColor, currentBackgroundColor, swapColors, concealed);
     }
 
     /**
-     * Continues with the colors of another stream, whose open tags were passed to the constructor.
+     * Continues with the state of another stream, whose open tags were passed to the constructor.
      */
     /*package*/ void setColorState(@NonNull ColorState colorState) {
         currentForegroundColor = colorState.foreground();
         currentBackgroundColor = colorState.background();
         swapColors = colorState.swapped();
+        if (colorState.concealed()) {
+            startConcealing();
+        }
+    }
+
+    /*package*/ boolean isConcealed() {
+        return concealed;
     }
 
     /**
@@ -412,9 +429,11 @@ public class AnsiHtmlOutputStream extends AnsiOutputStream {
         else switch (attribute) {
         case ATTRIBUTE_CONCEAL_ON:
             startConcealing();
+            emitter.emitInvisibleSequence();
             break;
         case ATTRIBUTE_CONCEAL_OFF:
             stopConcealing();
+            emitter.emitInvisibleSequence();
             break;
         case ATTRIBUTE_INTENSITY_BOLD:
             closeTagOfType(AnsiAttrType.BOLD);

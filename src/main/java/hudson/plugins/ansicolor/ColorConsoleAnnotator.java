@@ -93,7 +93,7 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
     @NonNull
     private List<AnsiAttributeElement> openTags = Collections.emptyList();
 
-    /** The colors at the end of the previous line, or null for the initial ones. It goes with {@link #openTags}. */
+    /** The colors at the end of the previous line and whether its text was concealed, or null for the initial ones. It goes with {@link #openTags}. */
     @CheckForNull
     private AnsiHtmlOutputStream.ColorState colorState;
 
@@ -162,7 +162,7 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
         String s = text.getText();
         List<AnsiAttributeElement> nextOpenTags = openTags;
         AnsiColorMap colorMap = Jenkins.get().getDescriptorByType(AnsiColorBuildWrapper.DescriptorImpl.class).getColorMap(colorMapName);
-        if (s.indexOf('\u001B') != -1 || !openTags.isEmpty() || colorMap.getDefaultBackground() != null || colorMap.getDefaultForeground() != null) {
+        if (s.indexOf('\u001B') != -1 || !openTags.isEmpty() || (colorState != null && colorState.concealed()) || colorMap.getDefaultBackground() != null || colorMap.getDefaultForeground() != null) {
             CountingOutputStream outgoing = new CountingOutputStream(OutputStream.nullOutputStream());
             class EmitterImpl implements AnsiAttributeElement.Emitter {
                 CountingOutputStream incoming;
@@ -240,7 +240,14 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
                     if (c >= 0x80) {
                         c = '?';
                     }
+                    if (c == '\n' && ansiOs.isConcealed()) {
+                        // Hide the text before the line break, but not the line break, which would join this line and the next.
+                        emitter.hideIfNeeded(incoming.getCount(), " (concealed text)");
+                    }
                     incoming.write(c);
+                }
+                if (ansiOs.isConcealed()) {
+                    emitter.hideIfNeeded(incoming.getCount(), " (concealed text)");
                 }
                 nextOpenTags = ansiOs.getOpenTags();
                 colorState = ansiOs.getColorState();
