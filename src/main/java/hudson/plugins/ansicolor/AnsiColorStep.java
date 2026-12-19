@@ -16,6 +16,11 @@ import java.util.*;
  */
 public class AnsiColorStep extends Step {
 
+    /**
+     * The value of {@code TERM} inside the block, whatever the color map: a terminal that programs know and that has colors.
+     */
+    static final String TERMINAL = "xterm";
+
     private final String colorMapName;
 
     /**
@@ -47,6 +52,7 @@ public class AnsiColorStep extends Step {
 
         private static final long serialVersionUID = 1L;
 
+        // No longer read, since TERM no longer depends on the color map; kept so that the serialized form stays the same.
         private final String colorMapName;
 
         ExecutionImpl(StepContext context, String colorMapName) {
@@ -62,7 +68,7 @@ public class AnsiColorStep extends Step {
             StepContext context = getContext();
 
             EnvironmentExpander currentEnvironment = context.get(EnvironmentExpander.class);
-            EnvironmentExpander terminalEnvironment = EnvironmentExpander.constant(Collections.singletonMap("TERM", colorMapName));
+            EnvironmentExpander terminalEnvironment = EnvironmentExpander.constant(Collections.singletonMap("TERM", TERMINAL));
             context.newBodyInvoker()
                 .withContext(EnvironmentExpander.merge(currentEnvironment, terminalEnvironment))
                 .withCallback(BodyExecutionCallback.wrap(context))

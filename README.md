@@ -57,7 +57,7 @@ ansiColor('vga') {
 }
 ```
 
-The `TERM` environment variable is set to the color map name inside the block.
+The `TERM` environment variable is set to `xterm` inside the block, whatever the color map, so that programs find a terminal they know and print colors. Set another value with `withEnv` inside the block, such as `xterm-256color` for programs that print 256 colors. The build wrapper does not set `TERM`.
 
 ```groovy
 ansiColor('xterm') {
@@ -128,6 +128,18 @@ printf "\x1b[31mHello\x1b[0m\n"
 ### RSpec
 
 RSpec formatters detect whether they run in a terminal and suppress colors under Jenkins. Pass `--colour --tty` to `rspec`, or add it to your `.rspec` file.
+
+### Garbled Output
+
+The `ansiColor` step sets `TERM` to `xterm`, so programs print colors. Some programs then also print cursor movement or other sequences that the console can't show. Set `TERM` to `dumb` for those, and turn colors back on with the program's own option, such as `--color=always` or `ANSIBLE_FORCE_COLOR=1`.
+
+```groovy
+ansiColor('xterm') {
+  withEnv(['TERM=dumb']) {
+    sh 'make test'
+  }
+}
+```
 
 ### Performance
 
