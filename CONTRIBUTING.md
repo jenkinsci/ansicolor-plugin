@@ -70,7 +70,36 @@ Tips:
 - Pin `jenkins/jenkins` to the version that the report names, such as `2.594-jdk21`, to reproduce a bug against it.
 - To start a build from a script, fetch a crumb from `/crumbIssuer/api/json` and `POST` to `/job/colors/build` with it. With the setup wizard off, anonymous access has full control.
 - The trimmed view at `/job/colors/1/console` and the full view at `/job/colors/1/consoleFull` render differently, so check both for console changes.
-- For quick edits without a container, `mvn hpi:run` starts Jenkins with the plugin on `http://localhost:8080/jenkins`.
+- Without Docker, use `mvn hpi:run`, as [Running Jenkins Without Docker](#running-jenkins-without-docker) describes.
+
+## Running Jenkins Without Docker
+
+`mvn hpi:run` starts Jenkins with the plugin built from the checkout, and with the plugins that `pom.xml` lists as test dependencies. Jenkins runs at `http://localhost:<port>/jenkins`, with `/jenkins` in every URL, and keeps its home in `work`, which Git ignores. Use Docker instead when the change involves a plugin that is not a test dependency, such as Line Numbers or logstash.
+
+Write `work/init.groovy.d/job.groovy`, which creates the job and starts a build each time Jenkins starts. Declarative Pipeline is not a test dependency, so the job is a scripted pipeline.
+
+```groovy
+import jenkins.model.Jenkins
+import org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition
+import org.jenkinsci.plugins.workflow.job.WorkflowJob
+
+def job = Jenkins.get().getItem('colors') ?: Jenkins.get().createProject(WorkflowJob, 'colors')
+job.definition = new CpsFlowDefinition('''
+ansiColor('xterm') {
+  echo 'test_reader \\u001B[32mPASSED\\u001B[0m'
+  echo 'test_writer \\u001B[31mFAILED\\u001B[0m'
+}''', true)
+job.scheduleBuild2(0)
+```
+
+To compare the branch with `master`, copy the script into a checkout of each, and run Jenkins in both on different ports. Stop each with Ctrl+C when you are done.
+
+```sh
+mvn hpi:run -Dport=8081   # in the checkout of master
+mvn hpi:run -Dport=8082   # in the checkout of your branch
+```
+
+Open `http://localhost:8081/jenkins/job/colors/1/console` and `http://localhost:8082/jenkins/job/colors/1/console`.
 
 ## Integration Tests
 
@@ -102,7 +131,7 @@ mvn test -Dtest=ConsoleRenderBenchmarkTest -Dbenchmark=true -Dbenchmark.steps=10
 
 ## Screenshots
 
-A change to what the console shows needs before and after screenshots in the pull request description, taken of the same job. Take the before screenshot from a container with a plugin built from `master`, and the after screenshot from one built from your branch, as described above. The scenarios of the integration tests already save screenshots; for anything else a browser automation tool such as Playwright works: open `/job/<name>/1/consoleFull`, wait for the output, and clip the screenshot to the console, with the same viewport for both.
+A change to what a person sees needs before and after screenshots in the pull request description, such as the console, help text, configuration forms and the snippet generator. Take both of the same job and page, with the same viewport: the before screenshot from Jenkins with a plugin built from `master`, and the after screenshot from Jenkins with one built from your branch. Run them in containers, as [Running Jenkins in a Container](#running-jenkins-in-a-container) describes, or without Docker, as [Running Jenkins Without Docker](#running-jenkins-without-docker) describes. The scenarios of the integration tests already save screenshots. For anything else, a browser automation tool such as Playwright works: open the page, wait for it to load, and clip the screenshot to what changed. Capture `/job/<name>/1/console` and `/job/<name>/1/consoleFull` for the console, `/job/<name>/pipeline-syntax/` with the step selected and its help open for the `ansiColor` step, `/job/<name>/configure` of a freestyle job for the build wrapper, and `/manage/configure` for the global color maps.
 
 Show the colored lines and the lines around them, use synthetic text such as test names, and leave out hostnames, user names and secrets. Upload the images from the command line, or drag them into the description, and put them under a `### Screenshots` heading with a one-line caption each, so a reviewer can see what changed without running it. The `github-images` skill in the agent instructions does this for coding agents. Changes with no visible effect need no screenshots.
 
