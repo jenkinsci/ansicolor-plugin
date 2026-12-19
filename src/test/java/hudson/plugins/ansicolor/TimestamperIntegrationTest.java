@@ -66,6 +66,24 @@ class TimestamperIntegrationTest extends JenkinsTestSupport {
         assertFalse(html.contains("<div style=\"background-color"), "A block element after the timestamp breaks the line:\n" + html);
     }
 
+    @Test
+    void concealedTextOnLaterLinesDoesNotHideTheRestOfTheLog(JenkinsRule jenkinsRule) throws Exception {
+        final WorkflowJob job = jenkinsRule.jenkins.createProject(WorkflowJob.class, "p");
+        job.setDefinition(new CpsFlowDefinition("timestamps { ansiColor('xterm') { " +
+            "echo 'start \\u001B[8mhidden\\nstill hidden\\nend\\u001B[28m shown'\n" +
+            "echo 'next line' } }", true));
+        final WorkflowRun run = jenkinsRule.assertBuildStatusSuccess(job.scheduleBuild2(0));
+        final StringWriter writer = new StringWriter();
+        run.getLogText().writeHtmlTo(0L, writer);
+        final String html = writer.toString();
+        // A closing tag in a comment is ignored by the browser, so the span that hides the plain-text timestamp would hide all that follows.
+        assertFalse(html.matches("(?s).*<!--((?!-->).)*</.*"), "A comment contains the closing tag of another annotator:\n" + html);
+        final String visible = html.replaceAll("(?s)<!--.*?-->", "").replaceAll("<span style=\"display: none\">[^<]*</span>", "");
+        assertFalse(visible.contains("hidden"), "Concealed text is visible:\n" + html);
+        assertTrue(visible.matches("(?s).*<span class=\"timestamp\"></span>  shown\\R.*"), "The text after the concealed text is not visible:\n" + html);
+        assertTrue(visible.contains("next line"), "The next line is not visible:\n" + html);
+    }
+
     private void canTriggerFunctionality(JenkinsRule jenkinsRule, String script) throws Exception {
         assertOutputOnRunningPipeline(
             jenkinsRule,

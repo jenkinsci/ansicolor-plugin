@@ -93,7 +93,7 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
     @NonNull
     private List<AnsiAttributeElement> openTags = Collections.emptyList();
 
-    /** The colors at the end of the previous line, or null for the initial ones. It goes with {@link #openTags}. */
+    /** The colors at the end of the previous line and whether its text was concealed, or null for the initial ones. It goes with {@link #openTags}. */
     @CheckForNull
     private AnsiHtmlOutputStream.ColorState colorState;
 
@@ -162,7 +162,8 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
         String s = text.getText();
         List<AnsiAttributeElement> nextOpenTags = openTags;
         AnsiColorMap colorMap = Jenkins.get().getDescriptorByType(AnsiColorBuildWrapper.DescriptorImpl.class).getColorMap(colorMapName);
-        if (s.indexOf('\u001B') != -1 || !openTags.isEmpty() || colorMap.getDefaultBackground() != null || colorMap.getDefaultForeground() != null) {
+        if (s.indexOf('\u001B') != -1 || !openTags.isEmpty() || (colorState != null && colorState.concealed()) || colorMap.getDefaultBackground() != null || colorMap.getDefaultForeground() != null) {
+            final int timestampPrefixLength = timestampPrefixLength(s);
             CountingOutputStream outgoing = new CountingOutputStream(OutputStream.nullOutputStream());
             class EmitterImpl implements AnsiAttributeElement.Emitter {
                 CountingOutputStream incoming;
@@ -176,7 +177,7 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
                     // The default colors start the line, after the timestamp that Timestamper put in front of it. Another annotator,
                     // such as the one of Timestamper that hides the plain-text timestamp, may have started a tag at the beginning
                     // of the line that ends inside it. A tag that starts there and ends later would then overlap it.
-                    text.addMarkup(inCount == 0 ? timestampPrefixLength(s) : inCount, html);
+                    text.addMarkup(inCount == 0 ? timestampPrefixLength : inCount, html);
                     hideIfNeeded(inCount, "");
                 }
 
@@ -216,13 +217,10 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
             // We need to reopen tags that were still open at the end of the previous line so the stream's state is
             // correct in case those tags are closed in the middle of this line.
             try (
-                AnsiHtmlOutputStream ansiOs = new AnsiHtmlOutputStream(outgoing, colorMap, emitter, openTags, hasTimestampPrefix(s));
+                AnsiHtmlOutputStream ansiOs = new AnsiHtmlOutputStream(outgoing, colorMap, emitter, openTags, timestampPrefixLength > 0);
                 CountingOutputStream incoming = new CountingOutputStream(ansiOs)
             ) {
                 emitter.incoming = incoming;
-                if (colorState != null) {
-                    ansiOs.setColorState(colorState);
-                }
                 /*
                  * We only use AnsiHtmlOutputStream for its calls to Emitter.emitHtml when it encounters ANSI escape
                  * sequences; the output of the stream will be discarded. To know where to insert HTML in the MarkupText,
@@ -233,14 +231,30 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
                  * byte of the code unit, and convert any other character into '?' as a placeholder so the number of
                  * bytes written matches the char offset into the String.
                  */
-                for (int i = 0; i < s.length(); i++) {
+                int i = 0;
+                // The timestamp is ASCII text without escape sequences. The colors and the concealing of the previous line continue after it.
+                // A comment that starts in front of it would contain the closing tag of the span in which Timestamper hides it.
+                for (; i < timestampPrefixLength; i++) {
+                    incoming.write(s.charAt(i));
+                }
+                if (colorState != null) {
+                    ansiOs.setColorState(colorState);
+                }
+                for (; i < s.length(); i++) {
                     char c = s.charAt(i);
                     // The highest ASCII character is 0x7F (DEL). High and low surrogate pairs in UTF-16BE will always
                     // be at least 0xD800 and will be converted to '?'.
                     if (c >= 0x80) {
                         c = '?';
                     }
+                    if (c == '\n' && ansiOs.isConcealed()) {
+                        // Hide the text before the line break, but not the line break, which would join this line and the next.
+                        emitter.hideIfNeeded(incoming.getCount(), " (concealed text)");
+                    }
                     incoming.write(c);
+                }
+                if (ansiOs.isConcealed()) {
+                    emitter.hideIfNeeded(incoming.getCount(), " (concealed text)");
                 }
                 nextOpenTags = ansiOs.getOpenTags();
                 colorState = ansiOs.getColorState();
@@ -263,11 +277,9 @@ final class ColorConsoleAnnotator extends ConsoleAnnotator<Object> {
     /**
      * Timestamper writes a timestamp in front of the line and renders it as an inline element later on. A block element
      * must not be used for the default colors then, as it would move the line below the timestamp.
+     *
+     * @return the length of the timestamp, or 0 without one
      */
-    private static boolean hasTimestampPrefix(String line) {
-        return TIMESTAMP_PREFIX.matcher(line).find();
-    }
-
     private static int timestampPrefixLength(String line) {
         final Matcher matcher = TIMESTAMP_PREFIX.matcher(line);
         return matcher.find() ? matcher.end() : 0;
