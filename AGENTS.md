@@ -32,11 +32,13 @@ Add or extend a scenario in `integration/src/test/java/hudson/plugins/ansicolor/
 
 Run `ConsoleRenderBenchmarkTest` as [CONTRIBUTING](CONTRIBUTING.md#benchmarks) describes for a change to the work that the annotator does for each line, and report the numbers before and after in the pull request.
 
-Console changes must be checked in a running Jenkins, as [CONTRIBUTING](CONTRIBUTING.md#running-jenkins-in-a-container) describes: build the `hpi`, start a container with the plugins the change interacts with, and look at both `console` and `consoleFull`. Do not leave containers running when you finish; remove them with `docker rm --force`.
+Console changes must be checked in a running Jenkins, as [CONTRIBUTING](CONTRIBUTING.md#running-jenkins-in-a-container) describes: build the `hpi`, start a container with the plugins the change interacts with, or run `mvn hpi:run` without Docker as [CONTRIBUTING](CONTRIBUTING.md#running-jenkins-without-docker) describes, and look at both `console` and `consoleFull`. Do not leave containers running when you finish; remove them with `docker rm --force`.
 
 ## Screenshots
 
-A pull request that changes what the console shows includes before and after screenshots of the same job, taken as [CONTRIBUTING](CONTRIBUTING.md#screenshots) describes: a container with a plugin built from `master`, and one built from the branch. Upload them with the `github-images` skill and put them under `### Screenshots` in the description with a caption each. Use synthetic text, and check that the images load without credentials before you report the pull request.
+A pull request that changes what a person sees includes before and after screenshots, such as of the console, help text, configuration forms and the snippet generator. Take them as [CONTRIBUTING](CONTRIBUTING.md#screenshots) describes, from Jenkins with a plugin built from `master` and from Jenkins with one built from the branch. Without Docker, run both with `mvn hpi:run` on different ports, as [CONTRIBUTING](CONTRIBUTING.md#running-jenkins-without-docker) describes. Upload them with the `github-images` skill and put them under `### Screenshots` in the description with a caption each. Use synthetic text, and check that the images load without credentials before you report the pull request.
+
+Not having Docker is no reason to leave them out. If you cannot take them, say so in the pull request.
 
 ## Pull Requests
 
