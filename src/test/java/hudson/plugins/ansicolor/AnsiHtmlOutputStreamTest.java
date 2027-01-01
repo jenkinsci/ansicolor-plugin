@@ -603,6 +603,19 @@ class AnsiHtmlOutputStreamTest {
     }
 
     @Test
+    void testHyperlinking() throws IOException {
+        assertThatAnnotateIs(
+            "\033[34mBlue: \033]8;;http://foo/\033\\I am a \033[1;31mbold red\033[0m link\033[0m\033]8;;\033\\"
+            + ", this is not.  "
+            + "\033]8;;http://bar/\007Link to a \033[32mgreen bell\033]8;;\007?"
+            + " Excessive closers&gt;\033]8;;\007\033]8;with=1:params=2;\033\\\033]8;;\007&lt;"
+            + "  Also \033]8;;javascript:alert('Hacked!');\033\\don't click this green part!\033]8;;\033\\"
+            + " Finally, a \033]8;;http://bye/\">BRE&KOUT!\007dangling \033]8;;http://byebye/\007overlapping link trying to escape",
+
+            "<span style=\"color: #1E90FF;\">Blue: <a href=\"http://foo/\">I am a <b></b></a></span><a href=\"http://foo/\"><b><span style=\"color: #CD0000;\">bold red</span></b></a> link, this is not.  <a href=\"http://bar/\">Link to a <span style=\"color: #00CD00;\">green bell</span></a><span style=\"color: #00CD00;\">? Excessive closers&gt;&lt;  Also don't click this green part! Finally, a <a href=\"http://bye/%22%3EBRE&amp;KOUT!\">dangling </a><a href=\"http://byebye/\">overlapping link trying to escape</a></span>");
+    }
+
+    @Test
     void testFontDefault() throws IOException {
         assertThatAnnotateIs("(\033[10m)", "()");
     }
