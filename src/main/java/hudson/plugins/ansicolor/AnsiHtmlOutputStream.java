@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Stack;
+import java.util.Set;
 import edu.umd.cs.findbugs.annotations.NonNull;
 
 /**
@@ -62,6 +63,18 @@ public class AnsiHtmlOutputStream extends AnsiOutputStream {
     private String currentBackgroundColor = null;
     private boolean swapColors = false;  // true if negative / inverse mode is active (esc[7m)
     private boolean concealed = false;  // true if text is hidden (esc[8m)
+
+    private static final Set<String> ALLOWED_HYPERLINK_PROTOCOLS = Set.of(
+        "http",
+        "https",
+        "ftp",
+        "ftps",
+        "sftp",
+        "mailto",
+        "news",
+        "tel",
+        "urn"
+    );
 
     // A Deque might be a better choice, but we are constrained by the Java 5 API.
     private final ArrayList<AnsiAttributeElement> openTags;
@@ -730,6 +743,26 @@ public class AnsiHtmlOutputStream extends AnsiOutputStream {
     @Override
     protected void processChangeWindowTitle(String label) {
         emitter.emitInvisibleSequence();
+    }
+
+    @Override
+    protected void processHyperlink(String label) {
+        int linkStart = label.indexOf(";");
+        if (linkStart < 0) {
+            emitter.emitInvisibleSequence();
+            return;
+        }
+        // Reserved for future use: String linkParams = label.substring(0, linkStart).split(":");
+        String href = label.substring(linkStart + 1).trim().replace("\"", "%22").replace("<", "%3C").replace(">", "%3E").replace("&", "&amp;"); // Assume a valid encoded URI is passed, but ensure no tag escaping can happen.
+        closeTagOfType(AnsiAttrType.HYPERLINK);
+        if (!href.isEmpty()) {
+            int protocolPos = href.indexOf(":"); // Validate protocols, dismissing any not in the allowlist
+            if (protocolPos < 0 || !ALLOWED_HYPERLINK_PROTOCOLS.contains(href.substring(0, protocolPos).toLowerCase())) {
+                emitter.emitInvisibleSequence();
+                return;
+            }
+            openTag(new AnsiAttributeElement(AnsiAttrType.HYPERLINK, "a", "href=\"" + href + "\""));
+        }
     }
 
     @Override

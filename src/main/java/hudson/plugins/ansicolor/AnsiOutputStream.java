@@ -48,7 +48,7 @@ public class AnsiOutputStream extends FilterOutputStream {
         super(os);
     }
 
-    private final static int MAX_ESCAPE_SEQUENCE_LENGTH = 100;
+    private final static int MAX_ESCAPE_SEQUENCE_LENGTH = 2000;
     private byte[] buffer = new byte[MAX_ESCAPE_SEQUENCE_LENGTH];
     private int pos = 0;
     private int startOfValue;
@@ -414,6 +414,9 @@ public class AnsiOutputStream extends FilterOutputStream {
                 case 2:
                     processChangeWindowTitle(label);
                     return true;
+                case 8:
+                    processHyperlink(label);
+                    return true;
 
                 default:
                     // not exactly unknown, but not supported through dedicated process methods:
@@ -557,6 +560,9 @@ public class AnsiOutputStream extends FilterOutputStream {
     }
 
     protected void processChangeWindowTitle(String label) {
+    }
+
+    protected void processHyperlink(String label) throws IOException {
     }
 
     protected void processUnknownOperatingSystemCommand(int command, String param) {

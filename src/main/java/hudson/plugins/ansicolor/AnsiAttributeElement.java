@@ -16,7 +16,7 @@ class AnsiAttributeElement implements Serializable {
     private static final long serialVersionUID = 1L;
 
     public enum AnsiAttrType {
-        DEFAULT, BOLD, FAINT, ITALIC, UNDERLINE, STRIKEOUT, FRAMED, OVERLINE, FG, BG, FGBG
+        DEFAULT, BOLD, FAINT, ITALIC, UNDERLINE, STRIKEOUT, FRAMED, OVERLINE, FG, BG, FGBG, HYPERLINK
     }
 
     AnsiAttrType ansiAttrType;
